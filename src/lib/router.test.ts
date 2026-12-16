@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { DIALOGUES, GRAMMAR, READINGS } from '../data';
+import { parseHash } from './router';
+
+describe('router: parseHash', () => {
+  it('пустой адрес и корень ведут на «Путь»', () => {
+    expect(parseHash('')).toEqual({ name: 'path' });
+    expect(parseHash('#')).toEqual({ name: 'path' });
+    expect(parseHash('#/')).toEqual({ name: 'path' });
+    expect(parseHash('#/path')).toEqual({ name: 'path' });
+    expect(parseHash('#path')).toEqual({ name: 'path' });
+  });
+
+  it('основные разделы', () => {
+    expect(parseHash('#/modules')).toEqual({ name: 'modules' });
+    expect(parseHash('#/review')).toEqual({ name: 'review' });
+    expect(parseHash('#/games')).toEqual({ name: 'games' });
+    expect(parseHash('#/dictionary')).toEqual({ name: 'dictionary' });
+    expect(parseHash('#/grammar')).toEqual({ name: 'grammar' });
+    expect(parseHash('#/dialogues')).toEqual({ name: 'dialogues' });
+    expect(parseHash('#/reading')).toEqual({ name: 'reading' });
+    expect(parseHash('#/progress')).toEqual({ name: 'progress' });
+    expect(parseHash('#/profile')).toEqual({ name: 'profile' });
+    expect(parseHash('#/about')).toEqual({ name: 'about' });
+  });
+
+  it('модуль и урок: валидация id и номера', () => {
+    expect(parseHash('#/module/selam')).toEqual({ name: 'module', moduleId: 'selam' });
+    expect(parseHash('#/module/unknown')).toEqual({ name: 'notFound' });
+    expect(parseHash('#/module')).toEqual({ name: 'notFound' });
+
+    expect(parseHash('#/lesson/selam/0')).toEqual({ name: 'lesson', moduleId: 'selam', lessonIndex: 0 });
+    expect(parseHash('#/lesson/elifbe/3')).toEqual({ name: 'lesson', moduleId: 'elifbe', lessonIndex: 3 });
+    expect(parseHash('#/lesson/selam/4')).toEqual({ name: 'notFound' });
+    expect(parseHash('#/lesson/selam/-1')).toEqual({ name: 'notFound' });
+    expect(parseHash('#/lesson/selam/abc')).toEqual({ name: 'notFound' });
+    expect(parseHash('#/lesson/selam/1.5')).toEqual({ name: 'notFound' });
+    expect(parseHash('#/lesson/selam')).toEqual({ name: 'notFound' });
+    expect(parseHash('#/lesson/unknown/0')).toEqual({ name: 'notFound' });
+  });
+
+  it('игры: известные id и 404 для остальных', () => {
+    for (const id of ['flashcards', 'pairs', 'quiz', 'starfall']) {
+      expect(parseHash(`#/game/${id}`)).toEqual({ name: 'game', gameId: id });
+    }
+    expect(parseHash('#/game/unknown')).toEqual({ name: 'notFound' });
+    expect(parseHash('#/game')).toEqual({ name: 'notFound' });
+  });
+
+  it('грамматика, диалоги и тексты открываются по существующим id', () => {
+    expect(parseHash(`#/grammar/${GRAMMAR[0].id}`)).toEqual({ name: 'grammarDetail', grammarId: GRAMMAR[0].id });
+    expect(parseHash('#/grammar/unknown')).toEqual({ name: 'notFound' });
+
+    expect(parseHash(`#/dialogues/${DIALOGUES[0].id}`)).toEqual({ name: 'dialogue', dialogueId: DIALOGUES[0].id });
+    expect(parseHash('#/dialogues/unknown')).toEqual({ name: 'notFound' });
+
+    expect(parseHash(`#/reading/${READINGS[0].id}`)).toEqual({ name: 'readingDetail', readingId: READINGS[0].id });
+    expect(parseHash('#/reading/unknown')).toEqual({ name: 'notFound' });
+  });
+
+  it('неизвестные пути дают notFound', () => {
+    expect(parseHash('#/nope')).toEqual({ name: 'notFound' });
+    expect(parseHash('#/modules/extra')).toEqual({ name: 'modules' });
+    expect(parseHash('#/selam')).toEqual({ name: 'notFound' });
+  });
+
+  it('отбрасывает query-часть и декодирует сегменты', () => {
+    expect(parseHash('#/lesson/selam/1?from=path')).toEqual({ name: 'lesson', moduleId: 'selam', lessonIndex: 1 });
+    expect(parseHash('#/dictionary?module=selam')).toEqual({ name: 'dictionary' });
+    expect(parseHash('#/module/%73elam')).toEqual({ name: 'module', moduleId: 'selam' });
+    // Битый процентный код не роняет разбор.
+    expect(parseHash('#/module/%E0%A4%A')).toEqual({ name: 'notFound' });
+    expect(parseHash('#/grammar/%E0%A4%A')).toEqual({ name: 'notFound' });
+  });
+});

@@ -1,0 +1,112 @@
+import { ACHIEVEMENTS, DIALOGUES, GRAMMAR, MODULES, READINGS, WORDS } from '../data';
+import { LogoMark, Pill, ScreenHeader } from '../components/ui';
+import { Mascot } from '../components/Mascot';
+import { navigate } from '../lib/router';
+
+export function AboutScreen() {
+  return (
+    <div className="screen">
+      <ScreenHeader title="О приложении" subtitle="Тильдаш — друг языка" backTo="/profile" />
+
+      <section className="card about-hero">
+        <Mascot mood="happy" size={128} />
+        <div>
+          <h2 className="about-title">Тильдаш</h2>
+          <p className="about-lead">
+            Бесплатное офлайн-приложение для знакомства с крымскотатарским языком. Название происходит от
+            крымскотатарских слов <em>til</em> (язык) и <em>dost</em> (друг): «Тильдаш» — друг языка. Талисман — тюльпан
+            Лале, один из символов крымской земли.
+          </p>
+        </div>
+      </section>
+
+      <section className="card about-card">
+        <h2 className="about-heading">Что внутри</h2>
+        <ul className="about-list">
+          <li>
+            <strong>{MODULES.length} модулей и 40 уроков</strong> — от алфавита до дней недели: короткие шаги, карточки,
+            выбор ответа, аудирование, сборка фраз и сопоставление пар.
+          </li>
+          <li>
+            <strong>{WORDS.length} слов</strong> в словаре с латиницей, кириллицей, русской транскрипцией, примерами и
+            заметками.
+          </li>
+          <li>
+            <strong>{GRAMMAR.length} тем грамматики</strong> с объяснениями по-русски, таблицами и примерами.
+          </li>
+          <li>
+            <strong>{DIALOGUES.length} диалогов</strong> и <strong>{READINGS.length} текстов для чтения</strong> с
+            переводом, словариком и вопросами на понимание.
+          </li>
+          <li>
+            <strong>4 игры</strong> для повторения слов и <strong>{ACHIEVEMENTS.length} достижений</strong>.
+          </li>
+          <li>
+            <strong>Интервальное повторение</strong>: алгоритм сам подсказывает, какие слова пора повторить.
+          </li>
+        </ul>
+      </section>
+
+      <section className="card about-card">
+        <h2 className="about-heading">Как это работает</h2>
+        <ul className="about-list">
+          <li>
+            <strong>Без интернета.</strong> После первого открытия приложение кэшируется и работает офлайн. В нём нет
+            рекламы, аналитики, трекеров и сторонних CDN.
+          </li>
+          <li>
+            <strong>Без регистрации.</strong> Прогресс хранится только в памяти браузера на вашем устройстве и никуда не
+            передаётся.
+          </li>
+          <li>
+            <strong>Без платежей.</strong> Все функции доступны бесплатно и без подписок.
+          </li>
+          <li>
+            <strong>Озвучивание.</strong> Слова читает встроенный синтезатор речи браузера (Web Speech API) по русской
+            фонетической записи. Это приблизительное произношение; в браузерах без синтезатора речи задания на слух
+            работают как задания на память.
+          </li>
+          <li>
+            <strong>Технологии.</strong> React, TypeScript, Vite, обычный CSS и service worker. Шрифт Rubik
+            распространяется по лицензии SIL Open Font License и поставляется вместе с приложением.
+          </li>
+        </ul>
+      </section>
+
+      <section className="card about-card about-legal">
+        <h2 className="about-heading">Оригинальность и правовая информация</h2>
+        <p>
+          «Тильдаш» — самостоятельная учебная разработка. Название, талисман Лале, логотип, оформление, тексты уроков,
+          словарные статьи, диалоги, рассказы, упражнения, игры и программный код созданы специально для этого
+          приложения и не копируют содержания, графики или дизайна других образовательных продуктов.
+        </p>
+        <p>
+          Приложение не связано с сервисами Laf et / Laf et QRM, QRM Station или иными коммерческими школами, не
+          аффилировано с ними и не использует их названия, логотипы, изображения, тексты или иные материалы. Функции
+          (уроки, карточки, игры, повторение слов) являются общепринятыми для учебных приложений и реализованы здесь
+          самостоятельно, с нуля.
+        </p>
+        <p>
+          Учебные материалы носят ознакомительный характер и не заменяют систематического обучения с преподавателем или
+          носителем языка. Замеченные неточности можно исправить в исходном коде: весь контент лежит в папке{' '}
+          <code>src/data</code>.
+        </p>
+        <div className="about-badges">
+          <Pill tone="green">Без рекламы</Pill>
+          <Pill tone="teal">Без аналитики</Pill>
+          <Pill tone="coral">Без подписок</Pill>
+          <Pill tone="lavender">Офлайн</Pill>
+        </div>
+      </section>
+
+      <section className="about-signature">
+        <LogoMark size={30} />
+        <span>Тильдаш · версия 1.0.0 · лицензия MIT</span>
+      </section>
+
+      <button type="button" className="btn btn-primary btn-block" onClick={() => navigate('/profile')}>
+        Назад в профиль
+      </button>
+    </div>
+  );
+}

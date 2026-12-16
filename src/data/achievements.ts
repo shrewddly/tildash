@@ -1,0 +1,148 @@
+import type { Achievement } from './types';
+
+/**
+ * Достижения приложения. Каждое описывается «метрикой» из снимка прогресса
+ * и целевым значением: достижение открыто, когда значение >= цели.
+ */
+export const ACHIEVEMENTS: Achievement[] = [
+  {
+    id: 'first-lesson',
+    title: 'Первый шаг',
+    description: 'Завершите свой первый урок',
+    emoji: '🎓',
+    target: 1,
+    value: (s) => s.lessonsCompleted,
+  },
+  {
+    id: 'lessons-5',
+    title: 'Пять уроков',
+    description: 'Пройдите 5 уроков',
+    emoji: '📚',
+    target: 5,
+    value: (s) => s.lessonsCompleted,
+  },
+  {
+    id: 'lessons-20',
+    title: 'Уверенный ученик',
+    description: 'Пройдите 20 уроков',
+    emoji: '🏫',
+    target: 20,
+    value: (s) => s.lessonsCompleted,
+  },
+  {
+    id: 'streak-3',
+    title: 'Три дня подряд',
+    description: 'Занимайтесь 3 дня подряд',
+    emoji: '🔥',
+    target: 3,
+    value: (s) => s.streak,
+  },
+  {
+    id: 'streak-7',
+    title: 'Неделя подряд',
+    description: 'Занимайтесь 7 дней подряд',
+    emoji: '📅',
+    target: 7,
+    value: (s) => s.streak,
+  },
+  {
+    id: 'streak-14',
+    title: 'Две недели подряд',
+    description: 'Занимайтесь 14 дней подряд',
+    emoji: '🌟',
+    target: 14,
+    value: (s) => s.streak,
+  },
+  {
+    id: 'xp-100',
+    title: 'Сто очков опыта',
+    description: 'Наберите 100 XP',
+    emoji: '⚡',
+    target: 100,
+    value: (s) => s.xp,
+  },
+  {
+    id: 'xp-500',
+    title: 'Пятьсот очков опыта',
+    description: 'Наберите 500 XP',
+    emoji: '🚀',
+    target: 500,
+    value: (s) => s.xp,
+  },
+  {
+    id: 'xp-1500',
+    title: 'Полторы тысячи',
+    description: 'Наберите 1500 XP',
+    emoji: '👑',
+    target: 1500,
+    value: (s) => s.xp,
+  },
+  {
+    id: 'words-25',
+    title: 'Первые 25 слов',
+    description: 'Выучите 25 слов',
+    emoji: '🌱',
+    target: 25,
+    value: (s) => s.wordsLearned,
+  },
+  {
+    id: 'words-75',
+    title: 'Семьдесят пять слов',
+    description: 'Выучите 75 слов',
+    emoji: '🌿',
+    target: 75,
+    value: (s) => s.wordsLearned,
+  },
+  {
+    id: 'words-125',
+    title: 'Сто двадцать пять слов',
+    description: 'Выучите 125 слов',
+    emoji: '🌳',
+    target: 125,
+    value: (s) => s.wordsLearned,
+  },
+  {
+    id: 'perfect',
+    title: 'Без единой ошибки',
+    description: 'Пройдите урок без ошибок',
+    emoji: '✨',
+    target: 1,
+    value: (s) => s.perfectLessons,
+  },
+  {
+    id: 'first-game',
+    title: 'Игрок',
+    description: 'Сыграйте в первую игру',
+    emoji: '🎮',
+    target: 1,
+    value: (s) => s.gamesPlayed,
+  },
+  {
+    id: 'games-10',
+    title: 'Десять партий',
+    description: 'Сыграйте 10 игр',
+    emoji: '🕹️',
+    target: 10,
+    value: (s) => s.gamesPlayed,
+  },
+  {
+    id: 'quiz-master',
+    title: 'Знаток',
+    description: 'Ответьте верно на все 10 вопросов викторины',
+    emoji: '🧠',
+    target: 10,
+    value: (s) => s.gameBest.quiz ?? 0,
+  },
+  {
+    id: 'star-10',
+    title: 'Звездолов',
+    description: 'Соберите 10 звёзд за одну игру «Жылдыз»',
+    emoji: '💫',
+    target: 10,
+    value: (s) => s.gameBest.starfall ?? 0,
+  },
+];
+
+export const ACHIEVEMENT_MAP: Record<string, Achievement> = Object.fromEntries(
+  ACHIEVEMENTS.map((a) => [a.id, a]),
+);
