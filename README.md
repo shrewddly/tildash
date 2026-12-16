@@ -13,6 +13,8 @@
 - Лицензия — MIT (`LICENSE`). Оригинальность и сторонние компоненты — `NOTICE.md` и
   `docs/LAF_ET_ANALYSIS.md`.
 
+**Опубликованная версия:** <https://shrewddly.github.io/tildash/> (GitHub Pages, HTTPS).
+
 ## Возможности
 
 | Раздел | Что внутри |
