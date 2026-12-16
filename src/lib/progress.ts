@@ -17,11 +17,14 @@ export interface DayRecord {
   words: number;
 }
 
+export type Theme = 'light' | 'dark';
+
 export interface Progress {
   version: number;
   onboarded: boolean;
   name: string;
   script: Script;
+  theme: Theme;
   sound: boolean;
   voiceRate: number;
   dailyGoalXp: number;
@@ -79,7 +82,7 @@ export interface ResultSummary {
   firstCompletion: boolean;
 }
 
-export type SettingsPatch = Partial<Pick<Progress, 'name' | 'script' | 'sound' | 'voiceRate' | 'dailyGoalXp'>>;
+export type SettingsPatch = Partial<Pick<Progress, 'name' | 'script' | 'theme' | 'sound' | 'voiceRate' | 'dailyGoalXp'>>;
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -92,6 +95,7 @@ export function defaultProgress(): Progress {
     onboarded: false,
     name: '',
     script: 'lat',
+    theme: 'light',
     sound: true,
     voiceRate: 1,
     dailyGoalXp: DEFAULT_DAILY_GOAL,
@@ -149,6 +153,7 @@ export function loadProgress(storage: StorageLike | null = safeStorage()): Progr
       onboarded: parsed.onboarded === true,
       name: typeof parsed.name === 'string' ? parsed.name.slice(0, 30) : '',
       script: parsed.script === 'cyr' ? 'cyr' : 'lat',
+      theme: parsed.theme === 'dark' ? 'dark' : 'light',
       sound: parsed.sound !== false,
       voiceRate: clampRate(typeof parsed.voiceRate === 'number' ? parsed.voiceRate : 1),
       dailyGoalXp: typeof parsed.dailyGoalXp === 'number' && parsed.dailyGoalXp > 0 ? parsed.dailyGoalXp : DEFAULT_DAILY_GOAL,
@@ -318,6 +323,7 @@ export function updateSettings(prev: Progress, patch: SettingsPatch): Progress {
   const state = cloneProgress(prev);
   if (patch.name !== undefined) state.name = patch.name.trim().slice(0, 30);
   if (patch.script !== undefined) state.script = patch.script === 'cyr' ? 'cyr' : 'lat';
+  if (patch.theme !== undefined) state.theme = patch.theme === 'dark' ? 'dark' : 'light';
   if (patch.sound !== undefined) state.sound = !!patch.sound;
   if (patch.voiceRate !== undefined) state.voiceRate = clampRate(patch.voiceRate);
   if (patch.dailyGoalXp !== undefined && patch.dailyGoalXp > 0) {

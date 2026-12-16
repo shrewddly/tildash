@@ -186,7 +186,6 @@ export function WordsView({ step, onDone }: { step: WordsStep; onDone: Done }) {
     <div className="step-view">
       <div className="step-heading">
         <h2 className="step-title">{step.title ?? 'Новые слова'}</h2>
-        <p className="step-hint">Нажимайте на значок динамика, чтобы услышать слово.</p>
       </div>
       <ul className="word-list card">
         {step.wordIds.map((id) => {
@@ -226,14 +225,12 @@ export function FlashcardView({ step, onDone }: { step: FlashcardStep; onDone: D
       <div className="step-view">
         <div className="step-heading">
           <h2 className="step-title">Вспомните {reverse ? 'слово' : 'перевод'}</h2>
-          <p className="step-hint">Постарайтесь вспомнить ответ, а затем проверьте себя.</p>
         </div>
         <div className="flashcard flashcard-front" onClick={() => setFlipped(true)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFlipped(true); } }}>
           {reverse ? (
             <div className="flashcard-main flashcard-ru">{word.ru}</div>
           ) : (
             <>
-              <div className="flashcard-emoji" aria-hidden="true">{word.emoji ?? '🔹'}</div>
               <div className="flashcard-main">{wordText(word, script)}</div>
               <AudioButton text={word.pron} size="md" />
             </>
@@ -294,8 +291,15 @@ export function ChoiceView({ step, onDone }: { step: ChoiceStep; onDone: Done })
   const script = state.script;
   const { item } = step;
   const [chosen, setChosen] = useState<number | null>(null);
+  const { options, answer } = useMemo(() => {
+    const mixed = seededShuffle(
+      item.options.map((option, index) => ({ option, index })),
+      `${item.id}:options`,
+    );
+    return { options: mixed, answer: mixed.findIndex((x) => x.index === item.answer) };
+  }, [item]);
   const answered = chosen !== null;
-  const isCorrect = chosen === item.answer;
+  const isCorrect = chosen === answer;
 
   const question = step.wordId
     ? item.question.replace('{w}', wordText(getWord(step.wordId), script))
@@ -314,11 +318,11 @@ export function ChoiceView({ step, onDone }: { step: ChoiceStep; onDone: Done })
         {item.context ? <p className="step-context">{item.context}</p> : null}
       </div>
       <div className="options">
-        {item.options.map((option, index) => {
+        {options.map(({ option }, index) => {
           const text = script === 'lat' ? option.lat : option.cyr;
           let cls = 'option-btn';
           if (answered) {
-            if (index === item.answer) cls += ' is-correct';
+            if (index === answer) cls += ' is-correct';
             else if (index === chosen) cls += ' is-wrong';
             else cls += ' is-dim';
           }
@@ -326,8 +330,8 @@ export function ChoiceView({ step, onDone }: { step: ChoiceStep; onDone: Done })
             <button key={index} type="button" className={cls} onClick={() => pick(index)} disabled={answered}>
               <span className="option-key">{LETTER_LABELS[index] ?? index + 1}</span>
               <span className="option-text">{text}</span>
-              {answered && index === item.answer ? <IconCheck size={20} /> : null}
-              {answered && index === chosen && index !== item.answer ? <IconX size={20} /> : null}
+              {answered && index === answer ? <IconCheck size={20} /> : null}
+              {answered && index === chosen && index !== answer ? <IconX size={20} /> : null}
             </button>
           );
         })}
@@ -490,7 +494,6 @@ export function MatchView({ step, onDone }: { step: MatchStep; onDone: Done }) {
       <div className="step-heading">
         <div className="step-kicker">Сопоставьте пары</div>
         <h2 className="step-title">Найдите перевод</h2>
-        <p className="step-hint">Сначала выберите слово слева, затем его перевод справа.</p>
       </div>
       <div className="match-grid">
         <div className="match-col">
@@ -603,7 +606,6 @@ export function BuilderView({ step, onDone }: { step: BuilderStep; onDone: Done 
       <div className="step-heading">
         <div className="step-kicker">Соберите предложение</div>
         <h2 className="step-title">{phrase.ru}</h2>
-        <p className="step-hint">Нажимайте на плитки в правильном порядке. Слово можно убрать, нажав на него ещё раз.</p>
       </div>
 
       <div className={`builder-answer ${checked === true ? 'is-correct' : ''} ${checked === false ? 'is-wrong' : ''}`} aria-live="polite">
@@ -633,13 +635,6 @@ export function BuilderView({ step, onDone }: { step: BuilderStep; onDone: Done 
         ))}
       </div>
 
-      {checked === false ? (
-        <div className="builder-correct">
-          Правильный вариант: <strong>{phraseText}</strong>
-          {phrase.pron ? <span className="builder-pron"> [{phrase.pron}]</span> : null}
-        </div>
-      ) : null}
-
       {checked === null ? (
         <div className="builder-actions">
           <button type="button" className="btn btn-ghost" onClick={removeLast} disabled={chosen.length === 0}>
@@ -652,7 +647,14 @@ export function BuilderView({ step, onDone }: { step: BuilderStep; onDone: Done 
       ) : (
         <>
           <Feedback ok={checked}>
-            {checked ? `${phraseText} — ${phrase.ru}` : `${phraseText} — ${phrase.ru}`}
+            {checked ? (
+              `${phraseText} — ${phrase.ru}`
+            ) : (
+              <>
+                Правильный вариант: <strong>{phraseText}</strong>
+                {phrase.pron ? <span className="builder-pron"> [{phrase.pron}]</span> : null} — {phrase.ru}
+              </>
+            )}
           </Feedback>
           <NextButton onClick={() => onDone({ correct: checked, answers: [] })} />
         </>
@@ -667,6 +669,7 @@ export function DialogueContent({ dialogue }: { dialogue: Dialogue }) {
   const { state, say } = useStore();
   const script: Script = state.script;
   const [playingIndex, setPlayingIndex] = useState<number | null>(null);
+  const [showRu, setShowRu] = useState(false);
   const speakers = useMemo(() => Array.from(new Set(dialogue.lines.map((l) => l.speaker))), [dialogue.lines]);
 
   const playAll = () => {
@@ -693,6 +696,14 @@ export function DialogueContent({ dialogue }: { dialogue: Dialogue }) {
         <button type="button" className="btn btn-ghost btn-sm" onClick={playAll}>
           <IconVolume size={16} /> Прослушать весь диалог
         </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => setShowRu((v) => !v)}
+          aria-pressed={showRu}
+        >
+          {showRu ? 'Скрыть перевод' : 'Показать перевод'}
+        </button>
       </div>
       <ol className="dialogue-lines">
         {dialogue.lines.map((line, i) => {
@@ -702,7 +713,7 @@ export function DialogueContent({ dialogue }: { dialogue: Dialogue }) {
               <div className="bubble">
                 <div className="bubble-speaker">{line.speaker}</div>
                 <div className="bubble-text">{script === 'lat' ? line.lat : line.cyr}</div>
-                <div className="bubble-ru">{line.ru}</div>
+                {showRu ? <div className="bubble-ru">{line.ru}</div> : null}
               </div>
               <AudioButton text={line.pron ?? line.cyr} size="sm" />
             </li>
@@ -737,11 +748,20 @@ export function ReadingContent({ reading }: { reading: Reading }) {
   const { state, say } = useStore();
   const script: Script = state.script;
   const [showRu, setShowRu] = useState(false);
+  const [showGlossary, setShowGlossary] = useState(false);
   return (
     <div className="reading">
       <div className="reading-controls">
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowRu((v) => !v)} aria-pressed={showRu}>
           {showRu ? 'Скрыть перевод' : 'Показать перевод'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => setShowGlossary((v) => !v)}
+          aria-pressed={showGlossary}
+        >
+          {showGlossary ? 'Скрыть словарик' : 'Показать словарик'}
         </button>
       </div>
       <div className="reading-paragraphs">
@@ -762,17 +782,19 @@ export function ReadingContent({ reading }: { reading: Reading }) {
           </div>
         ))}
       </div>
-      <div className="glossary">
-        <h3 className="glossary-title">Словарик</h3>
-        <div className="glossary-grid">
-          {reading.glossary.map((g, i) => (
-            <div key={i} className="glossary-item">
-              <span className="glossary-word">{script === 'lat' ? g.lat : g.cyr}</span>
-              <span className="glossary-ru">{g.ru}</span>
-            </div>
-          ))}
+      {showGlossary ? (
+        <div className="glossary">
+          <h3 className="glossary-title">Словарик</h3>
+          <div className="glossary-grid">
+            {reading.glossary.map((g, i) => (
+              <div key={i} className="glossary-item">
+                <span className="glossary-word">{script === 'lat' ? g.lat : g.cyr}</span>
+                <span className="glossary-ru">{g.ru}</span>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -801,13 +823,24 @@ export function InlineQuiz({ items, title = 'Проверьте понимани
   const { state } = useStore();
   const script = state.script;
   const [chosen, setChosen] = useState<Record<string, number>>({});
+  const prepared = useMemo(
+    () =>
+      items.map((item) => {
+        const mixed = seededShuffle(
+          item.options.map((option, index) => ({ option, index })),
+          `${item.id}:options`,
+        );
+        return { item, options: mixed, answer: mixed.findIndex((x) => x.index === item.answer) };
+      }),
+    [items],
+  );
   return (
     <section className="inline-quiz">
       <h2 className="section-title">{title}</h2>
-      {items.map((item, qi) => {
+      {prepared.map(({ item, options, answer }, qi) => {
         const picked = chosen[item.id];
         const answered = picked !== undefined;
-        const ok = picked === item.answer;
+        const ok = picked === answer;
         return (
           <div key={item.id} className="card quiz-card">
             <div className="quiz-question">
@@ -815,10 +848,10 @@ export function InlineQuiz({ items, title = 'Проверьте понимани
             </div>
             {item.context ? <div className="step-context">{item.context}</div> : null}
             <div className="options options-compact">
-              {item.options.map((option, oi) => {
+              {options.map(({ option }, oi) => {
                 let cls = 'option-btn';
                 if (answered) {
-                  if (oi === item.answer) cls += ' is-correct';
+                  if (oi === answer) cls += ' is-correct';
                   else if (oi === picked) cls += ' is-wrong';
                   else cls += ' is-dim';
                 }

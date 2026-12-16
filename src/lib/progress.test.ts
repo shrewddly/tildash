@@ -49,6 +49,7 @@ describe('progress: профиль и настройки', () => {
     expect(p.version).toBe(PROGRESS_VERSION);
     expect(p.onboarded).toBe(false);
     expect(p.script).toBe('lat');
+    expect(p.theme).toBe('light');
     expect(p.sound).toBe(true);
     expect(p.voiceRate).toBe(1);
     expect(p.dailyGoalXp).toBe(DEFAULT_DAILY_GOAL);
@@ -108,6 +109,15 @@ describe('progress: профиль и настройки', () => {
     expect(updateSettings(base, { dailyGoalXp: 0 }).dailyGoalXp).toBe(40);
     expect(updateSettings(base, { voiceRate: 0.777 }).voiceRate).toBe(0.78);
   });
+
+  it('updateSettings переключает светлую и тёмную тему', () => {
+    const base = onboarded();
+    const dark = updateSettings(base, { theme: 'dark' });
+    expect(dark.theme).toBe('dark');
+    expect(base.theme).toBe('light');
+    expect(updateSettings(dark, { theme: 'light' }).theme).toBe('light');
+    expect(updateSettings(base, { theme: 'neon' as never }).theme).toBe('light');
+  });
 });
 
 describe('progress: сохранение и загрузка', () => {
@@ -166,6 +176,7 @@ describe('progress: сохранение и загрузка', () => {
     expect(p.onboarded).toBe(false);
     expect(p.name).toBe('');
     expect(p.script).toBe('lat');
+    expect(p.theme).toBe('light');
     expect(p.sound).toBe(true);
     expect(p.voiceRate).toBe(MAX_VOICE_RATE);
     expect(p.dailyGoalXp).toBe(DEFAULT_DAILY_GOAL);
@@ -189,6 +200,17 @@ describe('progress: сохранение и загрузка', () => {
     const p = loadProgress(memoryStorage(raw));
     expect(p.name).toHaveLength(30);
     expect(p.voiceRate).toBe(MIN_VOICE_RATE);
+    expect(p.theme).toBe('light');
+  });
+
+  it('loadProgress читает тему и поддерживает старые снимки без неё', () => {
+    const old = JSON.stringify({ version: PROGRESS_VERSION, xp: 30 });
+    expect(loadProgress(memoryStorage(old)).theme).toBe('light');
+    const dark = JSON.stringify({ version: PROGRESS_VERSION, xp: 30, theme: 'dark' });
+    expect(loadProgress(memoryStorage(dark)).theme).toBe('dark');
+    const storage = memoryStorage();
+    saveProgress(updateSettings(defaultProgress(), { theme: 'dark' }), storage);
+    expect(loadProgress(storage).theme).toBe('dark');
   });
 });
 
@@ -456,7 +478,7 @@ describe('progress: повторение и игры', () => {
   it('все достижения имеют уникальные id и согласованы с целями', () => {
     const ids = ACHIEVEMENTS.map((a) => a.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ACHIEVEMENTS).toHaveLength(17);
+    expect(ACHIEVEMENTS).toHaveLength(23);
     for (const a of ACHIEVEMENTS) {
       expect(a.target).toBeGreaterThan(0);
       expect(a.title.length).toBeGreaterThan(0);

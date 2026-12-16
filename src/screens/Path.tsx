@@ -4,7 +4,7 @@ import { IconCheck, IconFlame, IconLock, IconPlay, IconRepeat, IconStar } from '
 import { Mascot } from '../components/Mascot';
 import { Ring } from '../components/ui';
 import { todayKey } from '../lib/dates';
-import { pluralDays } from '../lib/format';
+import { pluralDays, pluralLessons } from '../lib/format';
 import {
   LESSON_COUNT,
   completedInModule,
@@ -100,7 +100,7 @@ export function PathScreen() {
           </button>
         ) : (
           <button type="button" className="btn btn-teal btn-block btn-lg" onClick={() => navigate('/games')}>
-            Все 40 уроков пройдены — играть!
+            Все {pluralLessons(MODULES.length * LESSON_COUNT)} пройдены — играть!
           </button>
         )}
 
@@ -125,7 +125,9 @@ export function PathScreen() {
       <section className="path-section">
         <div className="section-head">
           <h2 className="section-title">Ваш путь</h2>
-          <span className="section-note">10 модулей · 40 уроков</span>
+          <span className="section-note">
+            {MODULES.length} модулей · {pluralLessons(MODULES.length * LESSON_COUNT)}
+          </span>
         </div>
 
         <ol className="path-list">

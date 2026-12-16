@@ -4,8 +4,10 @@ import { Mascot } from '../components/Mascot';
 import { ProgressBar, Ring, ScreenHeader } from '../components/ui';
 import { formatDayMonth, lastNDays, todayKey, weekdayShort } from '../lib/dates';
 import { percent, pluralDays } from '../lib/format';
+import { LESSON_COUNT } from '../lib/lessons';
 import { currentStreak, levelInfo, todayXp } from '../lib/progress';
 import { useStore } from '../lib/store';
+import { MODULES } from '../data';
 
 const GAME_RECORDS: { id: string; title: string; emoji: string; suffix: string }[] = [
   { id: 'flashcards', title: 'Карточки', emoji: '🃏', suffix: 'из 10 слов' },
@@ -78,7 +80,7 @@ export function ProgressScreen() {
             🎓
           </span>
           <span className="stat-card-value">{stats.lessonsCompleted}</span>
-          <span className="stat-card-label">уроков пройдено из 40</span>
+          <span className="stat-card-label">уроков пройдено из {MODULES.length * LESSON_COUNT}</span>
         </div>
         <div className="stat-card">
           <span className="stat-card-emoji" aria-hidden="true">

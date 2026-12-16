@@ -18,8 +18,85 @@
   --line: rgba(43, 27, 61, 0.09);
   --shadow-sm: 0 4px 14px rgba(43, 27, 61, 0.06);
   --shadow: 0 10px 30px rgba(43, 27, 61, 0.09);
+  --surface-2: #fbf6f0;
+  --surface-3: #f2ece4;
+  --muted-strong: #d9d0e2;
+  --muted-soft: #b4a8be;
+  --on-accent: #ffffff;
+  --on-ink: #fff7ec;
+  --nav-bg: rgba(255, 255, 255, 0.97);
+  --topbar-bg: rgba(255, 247, 236, 0.9);
+  --glass-bg: rgba(255, 255, 255, 0.68);
+  --track: rgba(43, 27, 61, 0.08);
+  --track-soft: rgba(43, 27, 61, 0.05);
+  --border-strong: rgba(43, 27, 61, 0.2);
+  --teal-soft: #e4f7f3;
+  --teal-mid: #9adbd3;
+  --teal-deep: #0f7a73;
+  --coral-soft: #ffecec;
+  --yellow-soft: #fff1d6;
+  --yellow-border: #f5dfa0;
+  --yellow-shadow: #f0d79f;
+  --purple-soft: #f3ecff;
+  --purple-solid: #6c4ce0;
+  --warm-soft: #ffe8d8;
+  --glow-warm: #ffe3d1;
+  --coral-ink: #a52a32;
+  --teal-ink: #0f5f59;
+  --yellow-ink: #8a5a00;
+  --purple-ink: #5b3fd1;
+  --orange-soft: #ffe1d6;
+  --orange-ink: #b33f18;
   --radius: 22px;
   --font: 'Rubik', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* Тёмная тема: те же роли цветов, подобранные для комфортного чтения вечером. */
+:root[data-theme='dark'] {
+  --bg: #15101f;
+  --card: #211830;
+  --ink: #f4ecff;
+  --ink-soft: #b9abcf;
+  --coral: #ff6b73;
+  --coral-dark: #ff9aa0;
+  --teal: #2fc4ba;
+  --teal-dark: #7fe3db;
+  --yellow: #ffd166;
+  --lavender: #3a2b55;
+  --purple: #a48bff;
+  --line: rgba(244, 236, 255, 0.12);
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.35);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --surface-2: #1b1428;
+  --surface-3: #2d2242;
+  --muted-strong: #4c3d68;
+  --muted-soft: #7c6b98;
+  --on-accent: #ffffff;
+  --on-ink: #15101f;
+  --nav-bg: rgba(27, 19, 40, 0.97);
+  --topbar-bg: rgba(21, 16, 31, 0.9);
+  --glass-bg: rgba(244, 236, 255, 0.06);
+  --track: rgba(244, 236, 255, 0.12);
+  --track-soft: rgba(244, 236, 255, 0.07);
+  --border-strong: rgba(244, 236, 255, 0.28);
+  --teal-soft: rgba(47, 196, 186, 0.16);
+  --teal-mid: #1f6b66;
+  --teal-deep: #0c6a64;
+  --coral-soft: rgba(255, 107, 115, 0.16);
+  --yellow-soft: rgba(255, 209, 102, 0.15);
+  --yellow-border: rgba(255, 209, 102, 0.4);
+  --yellow-shadow: rgba(255, 209, 102, 0.3);
+  --purple-soft: rgba(164, 139, 255, 0.16);
+  --purple-solid: #6f52e0;
+  --warm-soft: rgba(255, 150, 100, 0.14);
+  --glow-warm: rgba(255, 150, 100, 0.14);
+  --coral-ink: #ffb3b8;
+  --teal-ink: #8be8e0;
+  --yellow-ink: #ffe09a;
+  --purple-ink: #cbbcff;
+  --orange-soft: rgba(255, 140, 90, 0.16);
+  --orange-ink: #ffc2a1;
+  color-scheme: dark;
 }
 
 *,
@@ -107,7 +184,7 @@ a:focus-visible {
   gap: 10px;
   padding: 10px 16px 8px;
   padding-top: calc(10px + env(safe-area-inset-top));
-  background: rgba(255, 247, 236, 0.9);
+  background: var(--topbar-bg);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
@@ -138,8 +215,8 @@ a:focus-visible {
   gap: 4px;
   padding: 5px 11px;
   border-radius: 999px;
-  background: #fff1d6;
-  color: #8a5a00;
+  background: var(--yellow-soft);
+  color: var(--yellow-ink);
   font-size: 0.84rem;
   font-weight: 700;
 }
@@ -149,7 +226,7 @@ a:focus-visible {
   height: 38px;
   padding: 0;
   border-radius: 50%;
-  border: 2px solid #ffffff;
+  border: 2px solid var(--on-accent);
   background: var(--lavender);
   color: var(--ink);
   display: grid;
@@ -176,7 +253,7 @@ a:focus-visible {
   grid-template-columns: repeat(5, 1fr);
   gap: 2px;
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-  background: rgba(255, 255, 255, 0.97);
+  background: var(--nav-bg);
   border-top: 1px solid var(--line);
   border-radius: 22px 22px 0 0;
   box-shadow: 0 -8px 24px rgba(43, 27, 61, 0.07);
@@ -212,7 +289,7 @@ a:focus-visible {
 }
 
 .nav-item.active .nav-icon {
-  background: #ffe4e5;
+  background: var(--coral-soft);
   color: var(--coral-dark);
 }
 
@@ -332,7 +409,7 @@ a:focus-visible {
 
 .btn-primary {
   background: var(--coral);
-  color: #ffffff;
+  color: var(--on-accent);
   box-shadow: 0 4px 0 var(--coral-dark);
 }
 
@@ -342,7 +419,7 @@ a:focus-visible {
 
 .btn-teal {
   background: var(--teal);
-  color: #ffffff;
+  color: var(--on-accent);
   box-shadow: 0 4px 0 var(--teal-dark);
 }
 
@@ -351,24 +428,24 @@ a:focus-visible {
 }
 
 .btn-teal-soft {
-  background: #ddf5f2;
+  background: var(--teal-soft);
   color: var(--teal-dark);
 }
 
 .btn-ghost {
-  background: #ffffff;
+  background: var(--card);
   color: var(--ink);
   border-color: var(--line);
 }
 
 .btn-soft-danger {
-  background: #ffe9ea;
-  color: #a52a32;
+  background: var(--coral-soft);
+  color: var(--coral-ink);
 }
 
 .btn-danger {
   background: #d93e45;
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .btn-sm {
@@ -424,7 +501,7 @@ a:focus-visible {
   padding: 0;
   border-radius: 50%;
   border: 1.5px solid var(--line);
-  background: #ffffff;
+  background: var(--card);
   color: var(--ink);
   display: grid;
   place-items: center;
@@ -443,7 +520,7 @@ a:focus-visible {
   padding: 12px 14px;
   border: 2px solid var(--line);
   border-radius: 14px;
-  background: #ffffff;
+  background: var(--card);
   color: var(--ink);
   font-size: 1rem;
   line-height: 1.3;
@@ -451,7 +528,7 @@ a:focus-visible {
 }
 
 .text-input::placeholder {
-  color: #a99bb6;
+  color: var(--muted-soft);
 }
 
 .text-input:focus {
@@ -468,7 +545,7 @@ a:focus-visible {
   margin: 0;
   border: none;
   border-radius: 999px;
-  background: #d9d0e2;
+  background: var(--muted-strong);
   position: relative;
   cursor: pointer;
   transition: background 0.2s ease;
@@ -482,7 +559,7 @@ a:focus-visible {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--card);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
   transition: transform 0.2s ease;
 }
@@ -510,30 +587,30 @@ a:focus-visible {
 }
 
 .pill-neutral {
-  background: #f2ece4;
+  background: var(--surface-3);
   color: var(--ink-soft);
 }
 
 .pill-coral,
 .pill-red {
-  background: #ffe1e2;
-  color: #a52a32;
+  background: var(--coral-soft);
+  color: var(--coral-ink);
 }
 
 .pill-teal,
 .pill-green {
-  background: #e4f7f3;
+  background: var(--teal-soft);
   color: var(--teal-dark);
 }
 
 .pill-yellow {
-  background: #fff1d6;
-  color: #8a5a00;
+  background: var(--yellow-soft);
+  color: var(--yellow-ink);
 }
 
 .pill-lavender {
-  background: #ece3fa;
-  color: #5b3fd1;
+  background: var(--purple-soft);
+  color: var(--purple-ink);
 }
 
 .mini-tag {
@@ -542,7 +619,7 @@ a:focus-visible {
   gap: 3px;
   padding: 2px 7px;
   border-radius: 999px;
-  background: #f5f0ea;
+  background: var(--surface-2);
   color: var(--ink-soft);
   font-size: 0.68rem;
   font-weight: 600;
@@ -579,7 +656,7 @@ a:focus-visible {
   min-width: 40px;
   height: 8px;
   border-radius: 999px;
-  background: rgba(43, 27, 61, 0.08);
+  background: var(--track);
   overflow: hidden;
 }
 
@@ -610,7 +687,7 @@ a:focus-visible {
 
 .audio-btn.is-playing {
   background: var(--coral);
-  color: #ffffff;
+  color: var(--on-accent);
   animation: pulseRing 0.65s ease;
 }
 
@@ -628,7 +705,7 @@ a:focus-visible {
   width: 56px;
   height: 56px;
   background: var(--coral);
-  color: #ffffff;
+  color: var(--on-accent);
   box-shadow: 0 4px 0 var(--coral-dark);
 }
 
@@ -667,7 +744,7 @@ a:focus-visible {
   max-height: calc(100vh - 32px);
   overflow-y: auto;
   border-radius: 24px;
-  background: #fffdf8;
+  background: var(--surface-2);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
   animation: modalIn 0.22s ease both;
 }
@@ -729,7 +806,7 @@ a:focus-visible {
   padding: 11px 13px;
   border-radius: 14px;
   border-left: 4px solid var(--yellow);
-  background: #fff3d6;
+  background: var(--yellow-soft);
   color: var(--ink);
   font-size: 0.9rem;
   line-height: 1.5;
@@ -737,7 +814,7 @@ a:focus-visible {
 
 .tip-box-warn {
   border-left-color: var(--coral);
-  background: #ffecec;
+  background: var(--coral-soft);
 }
 
 .table-scroll {
@@ -785,7 +862,7 @@ a:focus-visible {
   gap: 10px;
   padding: 9px 11px;
   border-radius: 14px;
-  background: #faf6ff;
+  background: var(--surface-2);
 }
 
 .example-text {
@@ -815,14 +892,14 @@ a:focus-visible {
   padding: 26px 18px;
   border: 1.5px solid var(--line);
   border-radius: 24px;
-  background: #ffffff;
+  background: var(--card);
   box-shadow: var(--shadow-sm);
   text-align: center;
 }
 
 .empty-state-soft {
   padding: 18px 14px;
-  background: rgba(255, 255, 255, 0.6);
+  background: var(--glass-bg);
   box-shadow: none;
 }
 
@@ -865,8 +942,8 @@ a:focus-visible {
   justify-content: center;
   padding: 18px 16px calc(24px + env(safe-area-inset-bottom));
   background:
-    radial-gradient(circle at 12% 8%, #ffe3d1 0, transparent 42%),
-    radial-gradient(circle at 92% 2%, #e9ddf7 0, transparent 40%),
+    radial-gradient(circle at 12% 8%, var(--glow-warm) 0, transparent 42%),
+    radial-gradient(circle at 92% 2%, var(--lavender) 0, transparent 40%),
     var(--bg);
 }
 
@@ -974,7 +1051,7 @@ a:focus-visible {
   padding: 15px 16px;
   border: 2.5px solid var(--line);
   border-radius: 20px;
-  background: #ffffff;
+  background: var(--card);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -984,7 +1061,7 @@ a:focus-visible {
 
 .script-card.selected {
   border-color: var(--purple);
-  background: #faf7ff;
+  background: var(--purple-soft);
   box-shadow: 0 0 0 4px rgba(108, 76, 224, 0.12);
 }
 
@@ -1014,8 +1091,8 @@ a:focus-visible {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: var(--purple);
-  color: #ffffff;
+  background: var(--purple-solid);
+  color: var(--on-accent);
   display: grid;
   place-items: center;
 }
@@ -1034,7 +1111,7 @@ a:focus-visible {
   padding: 13px 52px 13px 16px;
   border: 2.5px solid var(--line);
   border-radius: 18px;
-  background: #ffffff;
+  background: var(--card);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -1043,7 +1120,7 @@ a:focus-visible {
 
 .goal-card.selected {
   border-color: var(--coral);
-  background: #fff5f3;
+  background: var(--surface-2);
 }
 
 .goal-title {
@@ -1061,8 +1138,8 @@ a:focus-visible {
   margin-top: 4px;
   padding: 2px 9px;
   border-radius: 999px;
-  background: #fff1d6;
-  color: #8a5a00;
+  background: var(--yellow-soft);
+  color: var(--yellow-ink);
   font-size: 0.73rem;
   font-weight: 700;
 }
@@ -1074,7 +1151,7 @@ a:focus-visible {
   transform: translateY(-50%);
   width: 24px;
   height: 24px;
-  border: 2.5px solid rgba(43, 27, 61, 0.2);
+  border: 2.5px solid var(--border-strong);
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -1097,7 +1174,7 @@ a:focus-visible {
   gap: 6px;
   padding: 16px 14px 14px 16px;
   border-radius: 28px;
-  background: linear-gradient(135deg, #ffe8d8 0%, #fff3e4 46%, #efe4ff 100%);
+  background: linear-gradient(135deg, var(--warm-soft) 0%, var(--warm-soft) 46%, var(--purple-soft) 100%);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
@@ -1139,13 +1216,13 @@ a:focus-visible {
 }
 
 .chip-flame {
-  background: #ffe1d6;
-  color: #b33f18;
+  background: var(--orange-soft);
+  color: var(--orange-ink);
 }
 
 .chip-star {
-  background: #fff1d6;
-  color: #8a5a00;
+  background: var(--yellow-soft);
+  color: var(--yellow-ink);
 }
 
 .hero-side {
@@ -1192,7 +1269,7 @@ a:focus-visible {
   padding: 11px 4px;
   border: 1.5px solid var(--line);
   border-radius: 18px;
-  background: #ffffff;
+  background: var(--card);
   color: var(--ink);
   font-size: 0.75rem;
   font-weight: 600;
@@ -1247,7 +1324,7 @@ a:focus-visible {
   padding: 10px 13px;
   border: 2px solid var(--line);
   border-radius: 20px;
-  background: #ffffff;
+  background: var(--card);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -1264,7 +1341,7 @@ a:focus-visible {
   width: 42px;
   height: 42px;
   border-radius: 14px;
-  background: #f7f1ea;
+  background: var(--surface-2);
   display: grid;
   place-items: center;
   font-size: 1.35rem;
@@ -1295,7 +1372,7 @@ a:focus-visible {
   height: 26px;
   border-radius: 50%;
   background: var(--teal);
-  color: #ffffff;
+  color: var(--on-accent);
   display: grid;
   place-items: center;
 }
@@ -1312,7 +1389,7 @@ a:focus-visible {
   padding: 0;
   border: 2px solid var(--line);
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--card);
   color: var(--ink);
   font-size: 0.9rem;
   font-weight: 700;
@@ -1325,7 +1402,7 @@ a:focus-visible {
 .lesson-dot.done {
   border-color: transparent;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .lesson-dot.current {
@@ -1334,8 +1411,8 @@ a:focus-visible {
 
 .lesson-dot.locked {
   border-color: transparent;
-  background: #f2ece4;
-  color: #b4a8be;
+  background: var(--surface-3);
+  color: var(--muted-soft);
   box-shadow: none;
   cursor: not-allowed;
 }
@@ -1356,7 +1433,7 @@ a:focus-visible {
   border: 1.5px solid var(--line);
   border-top: 4px solid var(--accent);
   border-radius: 22px;
-  background: #ffffff;
+  background: var(--card);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -1391,7 +1468,7 @@ a:focus-visible {
 .module-badge {
   padding: 2px 6px;
   border-radius: 999px;
-  background: #e4f7f3;
+  background: var(--teal-soft);
   color: var(--teal-dark);
   font-size: 0.65rem;
   font-weight: 700;
@@ -1448,7 +1525,7 @@ a:focus-visible {
   border: 1.5px solid var(--line);
   border-top: 4px solid var(--accent);
   border-radius: 24px;
-  background: #ffffff;
+  background: var(--card);
   box-shadow: var(--shadow-sm);
 }
 
@@ -1460,7 +1537,7 @@ a:focus-visible {
 .analogy {
   padding: 10px 12px;
   border-radius: 14px;
-  background: #fbf7f1;
+  background: var(--surface-2);
   color: var(--ink-soft);
   font-size: 0.86rem;
   line-height: 1.45;
@@ -1496,7 +1573,7 @@ a:focus-visible {
   padding: 12px;
   border: 2px solid var(--line);
   border-radius: 18px;
-  background: #ffffff;
+  background: var(--card);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -1505,17 +1582,17 @@ a:focus-visible {
 
 .lesson-card.is-next {
   border-color: var(--accent);
-  background: #fffdf9;
+  background: var(--surface-2);
 }
 
 .lesson-card.is-done .lesson-num {
-  background: #e4f7f3;
+  background: var(--teal-soft);
   color: var(--teal-dark);
 }
 
 .lesson-card.is-locked {
   opacity: 0.62;
-  background: #faf6f0;
+  background: var(--surface-2);
   box-shadow: none;
   cursor: not-allowed;
 }
@@ -1589,7 +1666,7 @@ a:focus-visible {
   padding: 12px 13px;
   border: 1.5px solid var(--line);
   border-radius: 18px;
-  background: #ffffff;
+  background: var(--card);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -1605,7 +1682,7 @@ a:focus-visible {
   width: 40px;
   height: 40px;
   border-radius: 14px;
-  background: #fbf3e8;
+  background: var(--surface-2);
   display: grid;
   place-items: center;
   font-size: 1.25rem;
@@ -1613,7 +1690,7 @@ a:focus-visible {
 
 .link-emoji-big {
   font-size: 1.5rem;
-  background: #f3ecff;
+  background: var(--purple-soft);
 }
 
 .link-text {
@@ -1656,7 +1733,7 @@ a:focus-visible {
   padding: 8px 10px;
   border: 1.5px solid var(--line);
   border-radius: 14px;
-  background: #ffffff;
+  background: var(--card);
 }
 
 .mini-word-emoji {

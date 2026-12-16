@@ -8,7 +8,7 @@ export function ReadingScreen() {
     <div className="screen">
       <ScreenHeader
         title="Чтение"
-        subtitle="Пять коротких текстов с переводом, словариком и вопросами"
+        subtitle={`${READINGS.length} коротких текстов с переводом, словариком и вопросами`}
         backTo="/path"
       />
 

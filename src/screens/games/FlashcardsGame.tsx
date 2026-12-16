@@ -160,9 +160,6 @@ export function FlashcardsGame() {
               <div className="game-flashcard-ru">{word.ru}</div>
             ) : (
               <>
-                <div className="game-flashcard-emoji" aria-hidden="true">
-                  {word.emoji ?? '🔹'}
-                </div>
                 <div className="game-flashcard-word">{wordText(word, script)}</div>
                 <AudioButton text={word.pron} size="md" />
               </>

@@ -11,11 +11,12 @@ import { GameIntro, GameResultView, GameTopBar } from './GameResult';
 type Phase = 'intro' | 'play' | 'done';
 const ROUNDS = 4;
 const PAIRS_PER_ROUND = 4;
-const RESOLVE_DELAY = 700;
+const WRONG_DELAY = 550;
 
 interface PairCard {
   key: string;
   pairId: string;
+  side: 'crh' | 'ru';
   label: string;
 }
 
@@ -35,9 +36,10 @@ function uniqueWords(count: number): Word[] {
 function makeCards(words: Word[], script: Script): PairCard[] {
   const cards: PairCard[] = [];
   for (const w of words) {
-    cards.push({ key: `${w.id}:crh`, pairId: w.id, label: wordText(w, script) });
-    cards.push({ key: `${w.id}:ru`, pairId: w.id, label: w.ru });
+    cards.push({ key: `${w.id}:crh`, pairId: w.id, side: 'crh', label: wordText(w, script) });
+    cards.push({ key: `${w.id}:ru`, pairId: w.id, side: 'ru', label: w.ru });
   }
+  // Слова и переводы перемешиваются вместе: все карточки видны сразу.
   return shuffle(cards);
 }
 
@@ -48,7 +50,8 @@ export function PairsGame() {
   const [deck, setDeck] = useState<Word[]>([]);
   const [round, setRound] = useState(0);
   const [cards, setCards] = useState<PairCard[]>([]);
-  const [flipped, setFlipped] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [wrong, setWrong] = useState<string[]>([]);
   const [matched, setMatched] = useState<string[]>([]);
   const [resolving, setResolving] = useState(false);
   const [roundDone, setRoundDone] = useState(false);
@@ -69,11 +72,13 @@ export function PairsGame() {
   );
 
   const start = () => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     const newDeck = uniqueWords(ROUNDS * PAIRS_PER_ROUND);
     setDeck(newDeck);
     setRound(0);
     setCards(makeCards(newDeck.slice(0, PAIRS_PER_ROUND), script));
-    setFlipped([]);
+    setSelected([]);
+    setWrong([]);
     setMatched([]);
     setResolving(false);
     setRoundDone(false);
@@ -103,49 +108,51 @@ export function PairsGame() {
     }
     setRound(next);
     setCards(makeCards(deck.slice(next * PAIRS_PER_ROUND, (next + 1) * PAIRS_PER_ROUND), script));
-    setFlipped([]);
+    setSelected([]);
+    setWrong([]);
     setMatched([]);
     setResolving(false);
     setRoundDone(false);
   };
 
   const tap = (card: PairCard) => {
-    if (resolving || roundDone || matched.includes(card.pairId) || flipped.includes(card.key)) return;
-    const next = [...flipped, card.key];
-    if (next.length < 2) {
-      setFlipped(next);
+    if (resolving || roundDone || matched.includes(card.pairId) || wrong.includes(card.key)) return;
+    if (selected.length === 0) {
+      setSelected([card.key]);
       return;
     }
-    setFlipped(next);
+    if (selected[0] === card.key) {
+      setSelected([]);
+      return;
+    }
+    const first = cards.find((c) => c.key === selected[0]);
+    if (!first) {
+      setSelected([card.key]);
+      return;
+    }
+    if (first.pairId === card.pairId) {
+      const pairId = card.pairId;
+      answersRef.current = [
+        ...answersRef.current,
+        { wordId: pairId, correct: !pairErrorRef.current[pairId] },
+      ];
+      pairsFoundRef.current += 1;
+      setMatched((prev) => [...prev, pairId]);
+      setSelected([]);
+      setWrong([]);
+      if (pairsFoundRef.current % PAIRS_PER_ROUND === 0) setRoundDone(true);
+      return;
+    }
+    pairErrorRef.current = { ...pairErrorRef.current, [first.pairId]: true, [card.pairId]: true };
+    mistakesRef.current += 1;
+    setTotalMistakes(mistakesRef.current);
     setResolving(true);
-    const first = cards.find((c) => c.key === next[0]);
-    const second = cards.find((c) => c.key === next[1]);
-    if (!first || !second) {
-      setFlipped([]);
-      setResolving(false);
-      return;
-    }
-    const isPair = first.pairId === second.pairId;
+    setWrong([first.key, card.key]);
+    setSelected([]);
     timerRef.current = window.setTimeout(() => {
-      if (isPair) {
-        const pairId = first.pairId;
-        answersRef.current = [
-          ...answersRef.current,
-          { wordId: pairId, correct: !pairErrorRef.current[pairId] },
-        ];
-        pairsFoundRef.current += 1;
-        setMatched((prev) => [...prev, pairId]);
-        setFlipped([]);
-        setResolving(false);
-        if (pairsFoundRef.current % PAIRS_PER_ROUND === 0) setRoundDone(true);
-      } else {
-        pairErrorRef.current = { ...pairErrorRef.current, [first.pairId]: true, [second.pairId]: true };
-        mistakesRef.current += 1;
-        setTotalMistakes(mistakesRef.current);
-        setFlipped([]);
-        setResolving(false);
-      }
-    }, RESOLVE_DELAY);
+      setWrong([]);
+      setResolving(false);
+    }, WRONG_DELAY);
   };
 
   if (phase === 'intro') {
@@ -154,10 +161,10 @@ export function PairsGame() {
       <GameIntro
         emoji="🧩"
         title="Паралар"
-        subtitle="«Паралар» значит «пары». Переворачивайте карточки и находите слово с переводом."
+        subtitle="«Паралар» значит «пары». Все карточки открыты — находите слово и его перевод."
         rules={[
-          'Четыре раунда, в каждом — 4 пары карточек (8 карточек рубашкой вверх).',
-          'Нажимайте на карточки: если слово и перевод совпали, пара остаётся открытой.',
+          'Четыре раунда, в каждом — 4 пары карточек (8 открытых карточек).',
+          'Нажмите на слово, затем на его перевод: если пара верная, она засчитывается и становится неактивной.',
           'За раунд дают 2 XP, каждая ошибка отнимает 1 XP. Ответы обновляют повторение слов.',
         ]}
         best={best ? `${best} из ${ROUNDS * PAIRS_PER_ROUND} пар` : undefined}
@@ -198,22 +205,28 @@ export function PairsGame() {
         color="var(--teal)"
         label="Прогресс игры"
       />
-      <p className="pairs-hint">Найдите пары «слово — перевод»</p>
+      <p className="pairs-hint">Выберите слово и его перевод</p>
 
       <div className="pairs-grid">
         {cards.map((card) => {
           const isMatched = matched.includes(card.pairId);
-          const isOpen = flipped.includes(card.key) || isMatched;
+          const isSelected = selected.includes(card.key);
+          const isWrong = wrong.includes(card.key);
+          let cls = 'pair-card is-open';
+          if (isMatched) cls += ' is-matched';
+          if (isSelected) cls += ' is-selected';
+          if (isWrong) cls += ' is-wrong';
           return (
             <button
               key={card.key}
               type="button"
-              className={`pair-card ${isOpen ? 'is-open' : ''} ${isMatched ? 'is-matched' : ''}`}
+              className={cls}
               onClick={() => tap(card)}
               disabled={isMatched}
-              aria-label={isOpen ? card.label : 'Закрытая карточка'}
+              aria-pressed={isSelected}
+              aria-label={card.label}
             >
-              <span className="pair-card-label">{isOpen ? card.label : '?'}</span>
+              <span className="pair-card-label">{card.label}</span>
             </button>
           );
         })}
@@ -229,7 +242,9 @@ export function PairsGame() {
           </button>
         </div>
       ) : (
-        <p className="pairs-footnote">Найдено пар в этом раунде: {matched.length} из {PAIRS_PER_ROUND}</p>
+        <p className="pairs-footnote">
+          Найдено пар в этом раунде: {matched.length} из {PAIRS_PER_ROUND}
+        </p>
       )}
     </div>
   );

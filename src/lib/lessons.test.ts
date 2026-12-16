@@ -237,6 +237,24 @@ describe('lessons: генерация уроков всех модулей', () 
     }
   });
 
+  it('за четыре урока обычного модуля практика охватывает все слова модуля', () => {
+    for (const mod of MODULES) {
+      if (mod.id === 'elifbe') continue;
+      const practiced = new Set<string>();
+      for (let i = 0; i < LESSON_COUNT; i++) {
+        for (const step of generateLesson(mod.id, i).steps) {
+          if (step.kind === 'flashcard' || step.kind === 'choice' || step.kind === 'listen') {
+            if (step.wordId) practiced.add(step.wordId);
+          } else if (step.kind === 'match') {
+            step.wordIds.forEach((id) => practiced.add(id));
+          }
+        }
+      }
+      const expected = WORDS.filter((w) => w.moduleId === mod.id).map((w) => w.id);
+      for (const id of expected) expect(practiced.has(id), `${mod.id}: слово ${id} без практики`).toBe(true);
+    }
+  });
+
   it('урок 1 обычного модуля содержит все слова модуля и фразы для сборки', () => {
     for (const mod of MODULES) {
       if (mod.id === 'elifbe') continue;

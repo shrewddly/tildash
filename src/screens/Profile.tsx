@@ -158,6 +158,36 @@ export function ProfileScreen() {
         </p>
       </section>
 
+      {/* Тема */}
+      <section className="card settings-card">
+        <h2 className="settings-title">Тема оформления</h2>
+        <div className="segmented" role="radiogroup" aria-label="Тема оформления">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={state.theme === 'light'}
+            className={`segmented-btn ${state.theme === 'light' ? 'selected' : ''}`}
+            onClick={() => patch({ theme: 'light' })}
+          >
+            <span className="segmented-main">Светлая</span>
+            <span className="segmented-sub">как раньше</span>
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={state.theme === 'dark'}
+            className={`segmented-btn ${state.theme === 'dark' ? 'selected' : ''}`}
+            onClick={() => patch({ theme: 'dark' })}
+          >
+            <span className="segmented-main">Тёмная</span>
+            <span className="segmented-sub">для вечера</span>
+          </button>
+        </div>
+        <p className="settings-hint">
+          Тема применяется сразу и запоминается на этом устройстве. Светлая тема выглядит точно так же, как прежде.
+        </p>
+      </section>
+
       {/* Цель дня */}
       <section className="card settings-card">
         <h2 className="settings-title">Цель на день</h2>

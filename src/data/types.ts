@@ -12,7 +12,13 @@ export type ModuleId =
   | 'ash'
   | 'ev'
   | 'tabiat'
-  | 'vaqit';
+  | 'vaqit'
+  | 'ten'
+  | 'kiyim'
+  | 'yol'
+  | 'sheer'
+  | 'kesp'
+  | 'mevsim';
 
 export interface Bilingual {
   lat: string;

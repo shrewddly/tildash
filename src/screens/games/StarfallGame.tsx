@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { WORDS, getWord, wordText, type Word } from '../../data';
 import { IconClock, IconHeart, IconStar } from '../../components/Icons';
 import type { ResultSummary, WordAnswer } from '../../lib/progress';
-import { pickOne } from '../../lib/random';
+import { pickOne, shuffle } from '../../lib/random';
 import { navigate } from '../../lib/router';
 import { useStore } from '../../lib/store';
 import { GameIntro, GameResultView, GameTopBar } from './GameResult';
@@ -11,8 +11,9 @@ type Phase = 'intro' | 'play' | 'done';
 
 const GAME_TIME = 60;
 const MAX_HEARTS = 3;
-const LANES = 3;
-const SPARK_COLORS = ['#FFC857', '#FFB84D', '#FFD97A'];
+const LANES = 5;
+const SPAWN_MS = 950;
+const SPARK_COLORS = ['#FFC857', '#FFB84D', '#FFD97A', '#FFA94D', '#FFE08A'];
 
 interface FallingStar {
   key: string;
@@ -44,7 +45,7 @@ export function StarfallGame() {
   const endedRef = useRef(false);
   const spawnCountRef = useRef(0);
   const targetSpawnedRef = useRef(false);
-  const laneFreeAtRef = useRef<number[]>([0, 0, 0]);
+  const laneFreeAtRef = useRef<number[]>(Array.from({ length: LANES }, () => 0));
   const flashTimerRef = useRef<number | null>(null);
 
   useEffect(
@@ -112,7 +113,9 @@ export function StarfallGame() {
     const spawnIdx = spawnCountRef.current;
     spawnCountRef.current += 1;
 
-    const wantTarget = spawnIdx % 2 === 0 || !targetSpawnedRef.current;
+    // Целевое слово появляется, только когда его ещё нет на поле.
+    // Дистракторы сыплются чаще, поэтому нужную звезду приходится выискивать.
+    const wantTarget = !targetSpawnedRef.current && (spawnIdx % 2 === 0 || freeLanes.length === 1);
     let word: Word;
     if (wantTarget) {
       word = curTarget;
@@ -125,7 +128,7 @@ export function StarfallGame() {
     }
 
     const progress = (GAME_TIME - timeRef.current) / GAME_TIME;
-    const duration = Number((6.2 - 2.6 * Math.max(0, Math.min(1, progress))).toFixed(2));
+    const duration = Number((5.6 - 2.6 * Math.max(0, Math.min(1, progress))).toFixed(2));
     const key = `${spawnIdx}:${word.id}`;
     laneFreeAtRef.current[lane] = now + duration * 1000 + 150;
     setStars((prev) => [...prev, { key, wordId: word.id, lane, duration }]);
@@ -133,7 +136,7 @@ export function StarfallGame() {
 
   useEffect(() => {
     if (phase !== 'play') return;
-    const spawnTimer = window.setInterval(spawnStar, 1400);
+    const spawnTimer = window.setInterval(spawnStar, SPAWN_MS);
     const clock = window.setInterval(() => {
       timeRef.current -= 1;
       setTimeLeft(Math.max(0, timeRef.current));
@@ -158,16 +161,24 @@ export function StarfallGame() {
     targetRef.current = first;
     setTarget(first);
 
-    const distractors = WORDS.filter((w) => w.id !== first.id && w.ru !== first.ru);
-    const d1 = pickOne(distractors);
-    const d2 = pickOne(distractors.filter((w) => w.id !== d1.id));
+    const distractors = shuffle(WORDS.filter((w) => w.id !== first.id && w.ru !== first.ru));
+    const d1 = distractors[0];
+    const d2 = distractors[1];
+    const lanes = shuffle(Array.from({ length: LANES }, (_, l) => l));
+    const targetLane = lanes[0];
+    const d1Lane = lanes[1];
+    const d2Lane = lanes[2];
     const seed: FallingStar[] = [
-      { key: 'seed:0', wordId: d1.id, lane: 0, duration: 6.4 },
-      { key: 'seed:1', wordId: first.id, lane: 1, duration: 6.8 },
-      { key: 'seed:2', wordId: d2.id, lane: 2, duration: 7.2 },
+      { key: 'seed:0', wordId: d1.id, lane: d1Lane, duration: 6.4 },
+      { key: 'seed:1', wordId: first.id, lane: targetLane, duration: 6.8 },
+      { key: 'seed:2', wordId: d2.id, lane: d2Lane, duration: 7.2 },
     ];
     const now = Date.now();
-    laneFreeAtRef.current = [now + 6400, now + 6800, now + 7200];
+    const freeAt = Array.from({ length: LANES }, () => now);
+    freeAt[d1Lane] = now + 6400;
+    freeAt[targetLane] = now + 6800;
+    freeAt[d2Lane] = now + 7200;
+    laneFreeAtRef.current = freeAt;
     itemsRef.current = seed;
     setItems(seed);
     setScore(0);
@@ -215,6 +226,7 @@ export function StarfallGame() {
         subtitle="«Жылдыз» значит «звезда». Ловите звёзды со словами, пока они не упали!"
         rules={[
           'Вверху появляется слово по-русски. Нажимайте на падающие звёзды с его переводом.',
+          'Полос пять, звёзды сыплются часто, а нужная звезда может появиться в любой полосе — и не сразу.',
           'Верное попадание — плюс звезда. Неверное слово или упавшая нужная звезда отнимают одну из трёх жизней.',
           'Игра длится 60 секунд. Каждая собранная звезда — 2 XP (не больше 30 XP за партию).',
         ]}
@@ -226,7 +238,7 @@ export function StarfallGame() {
 
   if (phase === 'done') {
     const xp = summary?.xpGained ?? Math.min(score * 2, 30);
-    const title = score >= 12 ? 'Звёздный шторм!' : score >= 6 ? 'Отличный улов!' : score >= 1 ? 'Первые звёзды!' : 'Звёзды разлетелись';
+    const title = score >= 14 ? 'Звёздный шторм!' : score >= 7 ? 'Отличный улов!' : score >= 1 ? 'Первые звёзды!' : 'Звёзды разлетелись';
     return (
       <GameResultView
         emoji="💫"
@@ -276,6 +288,7 @@ export function StarfallGame() {
               className="star-item"
               style={{
                 left: `${((item.lane + 0.5) / LANES) * 100}%`,
+                width: `calc(${100 / LANES}% - 6px)`,
                 animationDuration: `${item.duration}s`,
               }}
               onClick={() => tapStar(item)}
@@ -292,7 +305,7 @@ export function StarfallGame() {
       </div>
 
       <p className="star-hint">
-        Нажимайте на звёзды с переводом слова из подсказки. Неверное слово или упавшая нужная звезда отнимают жизнь.
+        Ищите среди пяти дорожек звезду с переводом слова из подсказки. Неверное слово или упавшая нужная звезда отнимают жизнь.
       </p>
     </div>
   );

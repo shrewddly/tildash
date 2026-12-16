@@ -1,6 +1,8 @@
 import { ACHIEVEMENTS, DIALOGUES, GRAMMAR, MODULES, READINGS, WORDS } from '../data';
 import { LogoMark, Pill, ScreenHeader } from '../components/ui';
 import { Mascot } from '../components/Mascot';
+import { pluralLessons } from '../lib/format';
+import { LESSON_COUNT } from '../lib/lessons';
 import { navigate } from '../lib/router';
 
 export function AboutScreen() {
@@ -24,8 +26,11 @@ export function AboutScreen() {
         <h2 className="about-heading">Что внутри</h2>
         <ul className="about-list">
           <li>
-            <strong>{MODULES.length} модулей и 40 уроков</strong> — от алфавита до дней недели: короткие шаги, карточки,
-            выбор ответа, аудирование, сборка фраз и сопоставление пар.
+            <strong>
+              {MODULES.length} модулей и {pluralLessons(MODULES.length * LESSON_COUNT)}
+            </strong>{' '}
+            — от алфавита до профессий и времён года: короткие шаги, карточки, выбор ответа, аудирование, сборка фраз и
+            сопоставление пар.
           </li>
           <li>
             <strong>{WORDS.length} слов</strong> в словаре с латиницей, кириллицей, русской транскрипцией, примерами и

@@ -28,7 +28,7 @@ export function Ring({
   size = 104,
   stroke = 10,
   color = 'var(--coral)',
-  track = 'rgba(43,27,61,0.08)',
+  track = 'var(--track)',
   children,
   label,
 }: {

@@ -8,7 +8,7 @@ export function DialoguesScreen() {
     <div className="screen">
       <ScreenHeader
         title="Диалоги"
-        subtitle="Пять живых сцен для первых разговоров · перевод, озвучивание и вопросы"
+        subtitle={`${DIALOGUES.length} живых сцен для разговоров · перевод, озвучивание и вопросы`}
         backTo="/path"
       />
 

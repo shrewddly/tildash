@@ -56,6 +56,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     saveProgress(state);
   }, [state]);
 
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = state.theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', state.theme === 'dark' ? '#15101f' : '#F2545B');
+  }, [state.theme]);
+
   const commit = useCallback((next: Progress) => {
     stateRef.current = next;
     setState(next);

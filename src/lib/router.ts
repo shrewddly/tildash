@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { DIALOGUES, GRAMMAR_MAP, MODULES, READINGS } from '../data';
 import type { ModuleId } from '../data/types';
+import { LESSON_COUNT } from './lessons';
 
 export const GAME_IDS = ['flashcards', 'pairs', 'quiz', 'starfall'] as const;
 export type GameId = (typeof GAME_IDS)[number];
@@ -63,7 +64,7 @@ export function parseHash(hash: string): Route {
     case 'lesson': {
       if (!a || !isModuleId(a)) return { name: 'notFound' };
       const index = Number(b);
-      if (!b || !Number.isInteger(index) || index < 0 || index > 3) return { name: 'notFound' };
+      if (!b || !Number.isInteger(index) || index < 0 || index >= LESSON_COUNT) return { name: 'notFound' };
       return { name: 'lesson', moduleId: a, lessonIndex: index };
     }
     case 'review':

@@ -325,36 +325,43 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
   const prefix = `${moduleId}:${index}`;
   const steps: Step[] = [];
   const words = wordsOfModule(moduleId);
-  const order = seededShuffle(words, `${prefix}:pick`);
+  // Один и тот же порядок слов во всех уроках модуля помогает распределить
+  // практику так, чтобы за четыре урока встретились все слова модуля.
+  const order = seededShuffle(words, `${moduleId}:order`);
+  const n = order.length;
   const pool = words;
   const meta = REGULAR_LESSONS[index];
 
   if (index === 0) {
     steps.push({ kind: 'words', id: `${prefix}:words`, title: 'Слова урока', wordIds: words.map((w) => w.id) });
-    cycleTake(order, 0, 6).forEach((w, i) =>
+    const cover = cycleTake(order, 0, Math.min(n, 18));
+    const cards = cover.slice(0, Math.min(8, cover.length));
+    const choices = cover.slice(cards.length, cards.length + 5);
+    const listens = cover.slice(cards.length + choices.length, cards.length + choices.length + 5);
+    cards.forEach((w, i) =>
       steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: w.id }),
     );
-    cycleTake(order, 6, 4).forEach((w, i) =>
+    choices.forEach((w, i) =>
       steps.push(makeChoice(w, pool, `${prefix}:choice:${i}`, i % 2 === 1)),
     );
-    cycleTake(order, 10, 4).forEach((w, i) =>
+    listens.forEach((w, i) =>
       steps.push(makeListen(w, pool, `${prefix}:listen:${i}`)),
     );
   } else if (index === 1) {
-    cycleTake(order, 3, 4).forEach((w, i) =>
+    cycleTake(order, 23, 4).forEach((w, i) =>
       steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: w.id, reverse: i % 2 === 1 }),
     );
-    cycleTake(order, 0, 4).forEach((w, i) => steps.push(makeListen(w, pool, `${prefix}:listen:${i}`)));
-    cycleTake(order, 4, 3).forEach((w, i) => steps.push(makeChoice(w, pool, `${prefix}:choice:${i}`, i % 2 === 0)));
+    cycleTake(order, 27, 4).forEach((w, i) => steps.push(makeListen(w, pool, `${prefix}:listen:${i}`)));
+    cycleTake(order, 31, 3).forEach((w, i) => steps.push(makeChoice(w, pool, `${prefix}:choice:${i}`, i % 2 === 0)));
     seededShuffle(PHRASES[moduleId], `${prefix}:phrases`)
       .slice(0, 3)
       .forEach((phrase, i) => steps.push({ kind: 'builder', id: `${prefix}:builder:${i}`, phrase }));
     steps.push({
       kind: 'match',
       id: `${prefix}:match`,
-      wordIds: cycleTake(order, 7, 5).map((w) => w.id),
+      wordIds: cycleTake(order, 18, 5).map((w) => w.id),
     });
-    cycleTake(order, 1, 3).forEach((w, i) =>
+    cycleTake(order, 34, 3).forEach((w, i) =>
       steps.push({ kind: 'flashcard', id: `${prefix}:cardend:${i}`, wordId: w.id }),
     );
   } else if (index === 2) {
@@ -375,9 +382,10 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
     seededShuffle(PHRASES[moduleId], `${prefix}:phrases`)
       .slice(0, 2)
       .forEach((phrase, i) => steps.push({ kind: 'builder', id: `${prefix}:builder:${i}`, phrase }));
-    cycleTake(order, 2, 3).forEach((w, i) =>
+    cycleTake(order, 4, 3).forEach((w, i) =>
       steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: w.id }),
     );
+    cycleTake(order, 11, 3).forEach((w, i) => steps.push(makeListen(w, pool, `${prefix}:listen:${i}`)));
   } else {
     const dialogueId = MODULE_DIALOGUE[moduleId];
     const readingId = MODULE_READING[moduleId];
@@ -392,7 +400,11 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
       reading.questions.forEach((item, i) => steps.push({ kind: 'choice', id: `${prefix}:rdq:${i}`, item }));
     }
     if (dialogueId && readingId) {
-      cycleTake(order, 0, 2).forEach((w, i) => steps.push(makeListen(w, pool, `${prefix}:listen:${i}`)));
+      cycleTake(order, 8, 3).forEach((w, i) => steps.push(makeListen(w, pool, `${prefix}:listen:${i}`)));
+      steps.push({ kind: 'match', id: `${prefix}:match`, wordIds: cycleTake(order, 12, 4).map((w) => w.id) });
+      cycleTake(order, 16, 3).forEach((w, i) =>
+        steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: w.id }),
+      );
     } else if (!dialogueId && !readingId) {
       seededShuffle(MODULE_QUIZ[moduleId], `${prefix}:quiz`)
         .slice(0, 3)
