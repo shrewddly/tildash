@@ -80,7 +80,7 @@ function SettingsGroup({
 }
 
 export function ProfileScreen() {
-  const { state, account, updateSettings, resetAll, say } = useStore();
+  const { state, account, startTour, updateSettings, resetAll, say } = useStore();
   const [name, setName] = useState(state.name);
   const [confirmReset, setConfirmReset] = useState(false);
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
@@ -566,6 +566,16 @@ export function ProfileScreen() {
 
       <SettingsGroup title="Помощь и о приложении" hint="как это работает, поддержка">
         <div className="settings-links">
+          <button
+            type="button"
+            className="btn btn-teal btn-block"
+            onClick={() => {
+              startTour();
+              navigate('/path');
+            }}
+          >
+            Пройти руководство по приложению
+          </button>
           <button type="button" className="btn btn-primary btn-block" onClick={() => navigate('/how-it-works')}>
             <IconInfo size={18} /> Как это работает
           </button>

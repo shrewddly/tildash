@@ -1037,6 +1037,297 @@ a:focus-visible {
   text-align: center;
 }
 
+/* ── Первый вход: меню аккаунта и руководство ───────────────────────── */
+
+.welcome-inner {
+  gap: 14px;
+  padding-bottom: 12px;
+}
+
+.welcome-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.welcome-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  margin-top: 2px;
+}
+
+.welcome-mascot {
+  animation: floaty 4.5s ease-in-out infinite;
+}
+
+.welcome-title {
+  font-size: 1.62rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.welcome-text {
+  max-width: 460px;
+  color: var(--ink-soft);
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+.welcome-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 22px;
+  animation: fadeUp 0.3s ease both;
+}
+
+.welcome-card-plain {
+  border: none;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+.welcome-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.welcome-step-num {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--coral);
+  color: var(--on-accent);
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.welcome-guide .welcome-step-num {
+  background: var(--teal);
+}
+
+.welcome-card-title {
+  font-size: 1.08rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.welcome-card-sub {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+
+.welcome-card-text {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.welcome-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.welcome-menu .btn-ghost {
+  justify-content: center;
+}
+
+.welcome-back {
+  align-self: flex-start;
+  margin-bottom: -4px;
+}
+
+.welcome-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px 13px;
+  border-radius: 16px;
+  background: var(--teal-soft);
+}
+
+.welcome-state-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--teal);
+  color: var(--on-accent);
+  font-size: 1rem;
+}
+
+.welcome-state-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.welcome-account-email {
+  font-size: 0.9rem;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.welcome-state-text {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  margin-top: 2px;
+}
+
+.welcome-note {
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.welcome .account-tabs {
+  margin-bottom: 0;
+}
+
+.welcome .auth-card {
+  box-shadow: none;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.about-tour-btn {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+/* ── Интерактивное руководство ──────────────────────────────────────── */
+
+.tour-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+}
+
+.tour-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 12, 30, 0.62);
+  pointer-events: none;
+}
+
+.tour-spotlight {
+  position: fixed;
+  border-radius: 18px;
+  border: 2.5px solid var(--yellow);
+  box-shadow: 0 0 0 9999px rgba(20, 12, 30, 0.62);
+  pointer-events: none;
+  transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
+}
+
+.tour-card {
+  position: fixed;
+  z-index: 96;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--surface-2);
+  color: var(--ink);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.35);
+  animation: fadeUp 0.22s ease both;
+}
+
+.tour-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tour-step-count {
+  color: var(--teal-deep);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tour-skip {
+  padding: 4px 7px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tour-skip:hover {
+  color: var(--ink);
+  background: var(--surface-3);
+}
+
+.tour-title {
+  font-size: 1.12rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.tour-text {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.tour-dots {
+  display: flex;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.tour-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.tour-dot.active {
+  width: 18px;
+  background: var(--coral);
+}
+
+.tour-dot.passed {
+  background: var(--teal);
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+}
+
 .script-choices {
   display: flex;
   flex-direction: column;
@@ -1886,9 +2177,14 @@ a:focus-visible {
   .screen,
   .onb-step,
   .onboarding-mascot,
+  .welcome-card,
+  .welcome-mascot,
+  .tour-card,
+  .tour-spotlight,
   .modal-card,
   .modal-backdrop {
     animation: none;
+    transition: none;
   }
 
   .btn,

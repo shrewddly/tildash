@@ -21,6 +21,7 @@ import { ProgressScreen } from './screens/Progress';
 import { ReadingDetailScreen } from './screens/ReadingDetail';
 import { ReadingScreen } from './screens/Reading';
 import { SupportScreen } from './screens/Support';
+import { WelcomeScreen } from './screens/Welcome';
 
 function routeKey(route: Route): string {
   switch (route.name) {
@@ -107,6 +108,10 @@ export function App() {
 
   if (!state.onboarded) {
     return <Onboarding />;
+  }
+
+  if (!state.introDone) {
+    return <WelcomeScreen />;
   }
 
   if (route.name === 'onboarding') {

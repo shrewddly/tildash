@@ -27,6 +27,8 @@ import {
   applyReviewResult,
   cloneProgress,
   completeOnboarding as completeOnboardingPure,
+  completeIntro as completeIntroPure,
+  completeTour as completeTourPure,
   loadProgress,
   levelInfo,
   safeStorage,
@@ -48,7 +50,15 @@ interface StoreValue {
   level: LevelInfo;
   /** Текущий аккаунт (хранится на этом устройстве) или null для гостевого режима. */
   account: PublicAccount | null;
+  /** Открыто ли интерактивное руководство по приложению. */
+  tourActive: boolean;
   completeOnboarding(input: { name: string; script: Script; dailyGoalXp: number }): void;
+  /** Закрыть стартовый экран первого входа. */
+  completeIntro(): void;
+  /** Запустить интерактивное руководство (стартовый экран при этом считается пройденным). */
+  startTour(): void;
+  /** Завершить или пропустить руководство. */
+  completeTour(): void;
   updateSettings(patch: SettingsPatch): void;
   resetAll(): void;
   finishLesson(input: LessonResultInput): ResultSummary;
@@ -68,6 +78,7 @@ const StoreContext = createContext<StoreValue | null>(null);
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<PublicAccount | null>(() => getSessionAccount());
   const accountIdRef = useRef<string | null>(account?.id ?? null);
+  const [tourActive, setTourActive] = useState(false);
   const [state, setState] = useState<Progress>(() =>
     loadProgress(safeStorage(), progressStorageKey(account?.id ?? null)),
   );
@@ -96,6 +107,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     [commit],
   );
+
+  const completeIntro = useCallback(() => {
+    if (stateRef.current.introDone) return;
+    commit(completeIntroPure(stateRef.current));
+  }, [commit]);
+
+  const startTour = useCallback(() => {
+    commit(completeIntroPure(stateRef.current));
+    setTourActive(true);
+  }, [commit]);
+
+  const completeTour = useCallback(() => {
+    setTourActive(false);
+    commit(completeTourPure(stateRef.current));
+  }, [commit]);
 
   const updateSettings = useCallback(
     (patch: SettingsPatch) => {
@@ -151,6 +177,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const storage = safeStorage();
     const prevId = accountIdRef.current;
     if (prevId) saveProgress(stateRef.current, storage, progressStorageKey(prevId));
+    else saveProgress(completeIntroPure(stateRef.current), storage, progressStorageKey(null));
     // Новый аккаунт на этом устройстве получает текущий прогресс,
     // чтобы создание аккаунта не обнуляло уже пройденное.
     accountIdRef.current = created.id;
@@ -209,7 +236,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       stats,
       level,
       account,
+      tourActive,
       completeOnboarding,
+      completeIntro,
+      startTour,
+      completeTour,
       updateSettings,
       resetAll,
       finishLesson,
@@ -227,7 +258,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       stats,
       level,
       account,
+      tourActive,
       completeOnboarding,
+      completeIntro,
+      startTour,
+      completeTour,
       updateSettings,
       resetAll,
       finishLesson,

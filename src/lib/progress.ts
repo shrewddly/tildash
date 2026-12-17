@@ -36,6 +36,10 @@ export interface ModuleStat {
 export interface Progress {
   version: number;
   onboarded: boolean;
+  /** Пройден стартовый экран первого входа с меню аккаунта и руководством. */
+  introDone: boolean;
+  /** Интерактивное руководство по приложению хотя бы раз пройдено или пропущено. */
+  tourDone: boolean;
   name: string;
   script: Script;
   theme: Theme;
@@ -141,6 +145,8 @@ export function defaultProgress(): Progress {
   return {
     version: PROGRESS_VERSION,
     onboarded: false,
+    introDone: false,
+    tourDone: false,
     name: '',
     script: 'lat',
     theme: 'light',
@@ -251,6 +257,9 @@ export function loadProgress(
     return {
       version: PROGRESS_VERSION,
       onboarded: parsed.onboarded === true,
+      // Старый сохранённый прогресс уже проходил первый вход — не показываем его повторно.
+      introDone: typeof parsed.introDone === 'boolean' ? parsed.introDone : parsed.onboarded === true,
+      tourDone: typeof parsed.tourDone === 'boolean' ? parsed.tourDone : parsed.onboarded === true,
       name: typeof parsed.name === 'string' ? parsed.name.slice(0, 30) : '',
       script: parsed.script === 'cyr' ? 'cyr' : 'lat',
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
@@ -514,6 +523,21 @@ export function completeOnboarding(
   state.name = input.name.trim().slice(0, 30);
   state.script = input.script === 'cyr' ? 'cyr' : 'lat';
   state.dailyGoalXp = input.dailyGoalXp > 0 ? Math.round(input.dailyGoalXp) : DEFAULT_DAILY_GOAL;
+  return state;
+}
+
+/** Стартовый экран первого входа пройден (аккаунт или гостевой режим выбраны). */
+export function completeIntro(prev: Progress): Progress {
+  const state = cloneProgress(prev);
+  state.introDone = true;
+  return state;
+}
+
+/** Интерактивное руководство завершено или пропущено. */
+export function completeTour(prev: Progress): Progress {
+  const state = cloneProgress(prev);
+  state.introDone = true;
+  state.tourDone = true;
   return state;
 }
 

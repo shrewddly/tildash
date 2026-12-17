@@ -56,7 +56,7 @@ export function PathScreen() {
 
   return (
     <div className="screen">
-      <section className="hero-card">
+      <section className="hero-card" data-tour="hero">
         <div className="hero-main">
           <h1 className="hero-greeting">{hello}</h1>
           <p className="hero-sub">
@@ -91,7 +91,7 @@ export function PathScreen() {
         </div>
       </section>
 
-      <div className="cta-stack">
+      <div className="cta-stack" data-tour="actions">
         {next && nextModule && nextSpec ? (
           <button
             type="button"
@@ -135,7 +135,7 @@ export function PathScreen() {
         </button>
       </div>
 
-      <section className="card word-day-card" aria-label="Слово дня">
+      <section className="card word-day-card" aria-label="Слово дня" data-tour="word-day">
         <div className="word-day-main">
           <div className="word-day-kicker">Слово дня</div>
           <div className="word-day-word">{state.script === 'lat' ? word.lat : word.cyr}</div>
@@ -145,7 +145,7 @@ export function PathScreen() {
         <AudioButton text={word.pron} size="md" />
       </section>
 
-      <div className="quick-grid">
+      <div className="quick-grid" data-tour="quick">
         {QUICK_ACTIONS.map((action) => (
           <button key={action.to} type="button" className="quick-card" onClick={() => navigate(action.to)}>
             <span className="quick-emoji" aria-hidden="true">
@@ -157,7 +157,7 @@ export function PathScreen() {
       </div>
 
       <section className="path-section">
-        <div className="section-head">
+        <div className="section-head" data-tour="modules">
           <h2 className="section-title">Модули курса</h2>
           <span className="section-note">
             {MODULES.length} модулей · {pluralLessons(totalLessons)}

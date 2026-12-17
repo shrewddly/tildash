@@ -3,6 +3,7 @@ import { useReminder } from '../lib/notifications';
 import { navigate, useRoute, type Route } from '../lib/router';
 import { useStore } from '../lib/store';
 import { IconBook, IconChart, IconPath, IconSliders, IconStar, IconX } from './Icons';
+import { Tour } from './Tour';
 import { LogoMark } from './ui';
 
 interface Tab {
@@ -35,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <LogoMark size={34} />
           <span className="brand-name">Тильдаш</span>
         </button>
-        <div className="topbar-right">
+        <div className="topbar-right" data-tour="profile">
           <span className="xp-chip" title="Очки опыта">
             <IconStar size={15} />
             {state.xp} XP
@@ -77,7 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <main className="main">{children}</main>
 
-      <nav className="bottom-nav" aria-label="Основная навигация">
+      <nav className="bottom-nav" aria-label="Основная навигация" data-tour="bottom-nav">
         {TABS.map((tab) => {
           const isActive = tab.active(route);
           return (
@@ -94,6 +95,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
+
+      <Tour />
     </div>
   );
 }

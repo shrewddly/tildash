@@ -13,7 +13,9 @@ import {
   applyLessonResult,
   applyReviewResult,
   cloneProgress,
+  completeIntro,
   completeOnboarding,
+  completeTour,
   currentStreak,
   defaultProgress,
   levelForXp,
@@ -52,6 +54,8 @@ describe('progress: профиль и настройки', () => {
     const p = defaultProgress();
     expect(p.version).toBe(PROGRESS_VERSION);
     expect(p.onboarded).toBe(false);
+    expect(p.introDone).toBe(false);
+    expect(p.tourDone).toBe(false);
     expect(p.script).toBe('lat');
     expect(p.theme).toBe('light');
     expect(p.sound).toBe(true);
@@ -83,6 +87,8 @@ describe('progress: профиль и настройки', () => {
       dailyGoalXp: 70,
     });
     expect(p.onboarded).toBe(true);
+    expect(p.introDone).toBe(false);
+    expect(p.tourDone).toBe(false);
     expect(p.name).toBe('Айше');
     expect(p.script).toBe('cyr');
     expect(p.dailyGoalXp).toBe(70);
@@ -90,6 +96,51 @@ describe('progress: профиль и настройки', () => {
     const bad = completeOnboarding(defaultProgress(), { name: 'x'.repeat(50), script: 'lat', dailyGoalXp: 0 });
     expect(bad.name).toHaveLength(30);
     expect(bad.dailyGoalXp).toBe(DEFAULT_DAILY_GOAL);
+  });
+
+  it('completeIntro и completeTour завершают первый вход и руководство', () => {
+    const base = onboarded();
+    const intro = completeIntro(base);
+    expect(intro.introDone).toBe(true);
+    expect(intro.tourDone).toBe(false);
+    expect(base.introDone).toBe(false);
+
+    const tour = completeTour(intro);
+    expect(tour.introDone).toBe(true);
+    expect(tour.tourDone).toBe(true);
+
+    // Завершение руководства сразу проходит и стартовый экран.
+    const direct = completeTour(base);
+    expect(direct.introDone).toBe(true);
+    expect(direct.tourDone).toBe(true);
+
+    // Повторный вызов ничего не ломает.
+    expect(completeIntro(intro).introDone).toBe(true);
+    expect(completeTour(tour).tourDone).toBe(true);
+  });
+
+  it('loadProgress не показывает первый вход повторно старому прогрессу', () => {
+    const legacy = memoryStorage(JSON.stringify({ version: PROGRESS_VERSION, onboarded: true, xp: 50 }));
+    const loaded = loadProgress(legacy);
+    expect(loaded.introDone).toBe(true);
+    expect(loaded.tourDone).toBe(true);
+    expect(loaded.xp).toBe(50);
+
+    const fresh = loadProgress(memoryStorage(JSON.stringify({ version: PROGRESS_VERSION, onboarded: false })));
+    expect(fresh.introDone).toBe(false);
+    expect(fresh.tourDone).toBe(false);
+
+    const explicit = loadProgress(
+      memoryStorage(JSON.stringify({ version: PROGRESS_VERSION, onboarded: true, introDone: false, tourDone: false })),
+    );
+    expect(explicit.introDone).toBe(false);
+    expect(explicit.tourDone).toBe(false);
+
+    const garbage = loadProgress(
+      memoryStorage(JSON.stringify({ version: PROGRESS_VERSION, onboarded: true, introDone: 'yes', tourDone: 1 })),
+    );
+    expect(garbage.introDone).toBe(true);
+    expect(garbage.tourDone).toBe(true);
   });
 
   it('updateSettings меняет поля и ограничивает скорость речи', () => {

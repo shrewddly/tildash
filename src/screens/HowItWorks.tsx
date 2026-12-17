@@ -4,8 +4,10 @@ import { Mascot } from '../components/Mascot';
 import { pluralLessons } from '../lib/format';
 import { totalLessonCount } from '../lib/lessons';
 import { navigate } from '../lib/router';
+import { useStore } from '../lib/store';
 
 export function HowItWorksScreen() {
+  const { startTour } = useStore();
   const lessons = totalLessonCount();
   return (
     <div className="screen">
@@ -19,6 +21,16 @@ export function HowItWorksScreen() {
             «Тильдаш» — бесплатное офлайн-приложение для знакомства с крымскотатарским языком. Здесь всё устроено
             просто: короткие уроки, понятные объяснения и много практики.
           </p>
+          <button
+            type="button"
+            className="btn btn-teal btn-sm about-tour-btn"
+            onClick={() => {
+              startTour();
+              navigate('/path');
+            }}
+          >
+            Пройти интерактивное руководство
+          </button>
         </div>
       </section>
 
@@ -108,8 +120,9 @@ export function HowItWorksScreen() {
             о повторении, цели дня и серии.
           </li>
           <li>
-            <strong>Аккаунт.</strong> Его можно не создавать. Если создать локальный аккаунт, у него будет отдельный
-            прогресс на этом устройстве.
+            <strong>Аккаунт.</strong> Его можно не создавать. При первом входе приложение предлагает меню: создать
+            локальный аккаунт, войти или продолжить как гость, а также пройти интерактивное руководство с подсветкой
+            основных элементов. Запустить руководство снова можно здесь или в профиле.
           </li>
         </ul>
       </section>
