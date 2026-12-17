@@ -120,7 +120,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   {
     id: 'games-10',
     title: 'Десять партий',
-    description: 'Сыграйте 10 игр',
+    description: 'Сыграйте 10 мини-игр в уроках',
     emoji: '🕹️',
     target: 10,
     value: (s) => s.gamesPlayed,
@@ -128,17 +128,17 @@ export const ACHIEVEMENTS: Achievement[] = [
   {
     id: 'quiz-master',
     title: 'Знаток',
-    description: 'Ответьте верно на все 10 вопросов викторины',
+    description: 'Ответьте верно на все вопросы викторины в уроке',
     emoji: '🧠',
-    target: 10,
+    target: 6,
     value: (s) => s.gameBest.quiz ?? 0,
   },
   {
     id: 'star-10',
     title: 'Звездолов',
-    description: 'Соберите 10 звёзд за одну игру «Жылдыз»',
+    description: 'Соберите все звёзды в мини-игре «Жылдыз»',
     emoji: '💫',
-    target: 10,
+    target: 6,
     value: (s) => s.gameBest.starfall ?? 0,
   },
   {
@@ -152,9 +152,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   {
     id: 'lessons-64',
     title: 'Весь курс',
-    description: 'Пройдите все 64 урока курса',
+    description: 'Пройдите все 134 урока курса',
     emoji: '🏆',
-    target: 64,
+    target: 134,
     value: (s) => s.lessonsCompleted,
   },
   {

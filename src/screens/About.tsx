@@ -2,7 +2,7 @@ import { ACHIEVEMENTS, DIALOGUES, GRAMMAR, MODULES, READINGS, WORDS } from '../d
 import { LogoMark, Pill, ScreenHeader } from '../components/ui';
 import { Mascot } from '../components/Mascot';
 import { pluralLessons } from '../lib/format';
-import { LESSON_COUNT } from '../lib/lessons';
+import { totalLessonCount } from '../lib/lessons';
 import { navigate } from '../lib/router';
 
 export function AboutScreen() {
@@ -27,7 +27,7 @@ export function AboutScreen() {
         <ul className="about-list">
           <li>
             <strong>
-              {MODULES.length} модулей и {pluralLessons(MODULES.length * LESSON_COUNT)}
+              {MODULES.length} модулей и {pluralLessons(totalLessonCount())}
             </strong>{' '}
             — от алфавита до профессий и времён года: короткие шаги, карточки, выбор ответа, аудирование, сборка фраз и
             сопоставление пар.
@@ -44,7 +44,8 @@ export function AboutScreen() {
             переводом, словариком и вопросами на понимание.
           </li>
           <li>
-            <strong>4 игры</strong> для повторения слов и <strong>{ACHIEVEMENTS.length} достижений</strong>.
+            <strong>4 мини-игры встроены в уроки</strong> и используют слова текущего модуля; всего{' '}
+            <strong>{ACHIEVEMENTS.length} достижений</strong>.
           </li>
           <li>
             <strong>Интервальное повторение</strong>: алгоритм сам подсказывает, какие слова пора повторить.

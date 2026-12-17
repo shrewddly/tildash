@@ -1544,7 +1544,7 @@
 .star-item {
   position: absolute;
   top: 0;
-  width: clamp(104px, 27vw, 168px);
+  width: clamp(88px, 24vw, 150px);
   max-width: none;
   padding: 0;
   border: none;
@@ -1605,7 +1605,7 @@
   }
   to {
     top: 102%;
-    transform: translateX(calc(-50% + var(--drift, 0px)));
+    transform: translateX(-50%);
   }
 }
 
@@ -2935,4 +2935,243 @@
 
 .legal-modal-switch .btn {
   flex: 1 1 auto;
+}
+
+/* ── Компактные группы настроек, мини-игры, поддержка ─────────────── */
+
+.settings-group {
+  padding: 0;
+  overflow: hidden;
+}
+
+.settings-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.settings-group-head::-webkit-details-marker {
+  display: none;
+}
+
+.settings-group-title {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.settings-group-hint {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-group-chevron {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  transition: transform 0.2s ease;
+}
+
+.settings-group[open] .settings-group-chevron {
+  transform: rotate(180deg);
+}
+
+.settings-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px 16px;
+  border-top: 1px dashed var(--line);
+}
+
+.settings-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-subtitle {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.profile-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.profile-hero-compact {
+  margin-bottom: 4px;
+}
+
+.avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.field-inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.field-inline .field-label {
+  margin: 0;
+}
+
+.field-hint {
+  color: var(--ink-soft);
+  font-size: 0.74rem;
+  text-align: right;
+}
+
+.time-input {
+  width: 122px;
+  flex: none;
+  padding: 9px 12px;
+  font-size: 0.92rem;
+}
+
+.reminder-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.reminder-settings.is-disabled {
+  opacity: 0.55;
+}
+
+.toggle-row-compact {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.toggle-row-compact strong {
+  font-size: 0.84rem;
+}
+
+.toggle-row-compact small {
+  font-size: 0.74rem;
+}
+
+.support-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.support-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.support-textarea {
+  min-height: 120px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.ach-card.is-unlocked {
+  border-color: rgba(255, 200, 87, 0.7);
+}
+
+.path-desc {
+  margin: 6px 2px 0;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.path-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 8px 2px 0;
+}
+
+.path-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* ── Мини-игры в уроке ─────────────────────────────────────────────── */
+
+.lesson-game-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+
+.lesson-game-count {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lesson-pairs-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.lesson-pairs-grid .pair-card {
+  aspect-ratio: 1 / 1;
+  min-height: 0;
+  font-size: clamp(0.74rem, 3vw, 0.9rem);
+}
+
+.lesson-star-step {
+  gap: 10px;
+}
+
+.lesson-star-hud {
+  flex-wrap: wrap;
+}
+
+.lesson-starfield {
+  min-height: 360px;
+  height: 50vh;
+  max-height: 520px;
+}
+
+@media (max-width: 380px) {
+  .support-row {
+    grid-template-columns: 1fr;
+  }
+  .settings-group-hint {
+    max-width: 42%;
+  }
+  .lesson-pairs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

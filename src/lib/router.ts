@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { DIALOGUES, GRAMMAR_MAP, MODULES, READINGS, isLegalDocId, type LegalDocId } from '../data';
 import type { ModuleId } from '../data/types';
-import { LESSON_COUNT } from './lessons';
+import { lessonCount } from './lessons';
 
 export const GAME_IDS = ['flashcards', 'pairs', 'quiz', 'starfall'] as const;
 export type GameId = (typeof GAME_IDS)[number];
@@ -9,12 +9,9 @@ export type GameId = (typeof GAME_IDS)[number];
 export type Route =
   | { name: 'onboarding' }
   | { name: 'path' }
-  | { name: 'modules' }
   | { name: 'module'; moduleId: ModuleId }
   | { name: 'lesson'; moduleId: ModuleId; lessonIndex: number }
   | { name: 'review' }
-  | { name: 'games' }
-  | { name: 'game'; gameId: GameId }
   | { name: 'dictionary' }
   | { name: 'grammar' }
   | { name: 'grammarDetail'; grammarId: string }
@@ -25,16 +22,14 @@ export type Route =
   | { name: 'progress' }
   | { name: 'profile' }
   | { name: 'account' }
+  | { name: 'howItWorks' }
+  | { name: 'support' }
   | { name: 'legal'; docId: LegalDocId }
   | { name: 'about' }
   | { name: 'notFound' };
 
 function isModuleId(value: string): value is ModuleId {
   return MODULES.some((m) => m.id === value);
-}
-
-function isGameId(value: string): value is GameId {
-  return (GAME_IDS as readonly string[]).includes(value);
 }
 
 /** Разбор hash-адреса вида «#/lesson/selam/0» в объект маршрута. */
@@ -58,23 +53,21 @@ export function parseHash(hash: string): Route {
 
   switch (head) {
     case 'path':
-      return { name: 'path' };
     case 'modules':
-      return { name: 'modules' };
+    // Бывшие отдельные вкладки «Модули» и «Игры» теперь живут внутри обучения.
+    case 'games':
+    case 'game':
+      return { name: 'path' };
     case 'module':
       return a && isModuleId(a) ? { name: 'module', moduleId: a } : { name: 'notFound' };
     case 'lesson': {
       if (!a || !isModuleId(a)) return { name: 'notFound' };
       const index = Number(b);
-      if (!b || !Number.isInteger(index) || index < 0 || index >= LESSON_COUNT) return { name: 'notFound' };
+      if (!b || !Number.isInteger(index) || index < 0 || index >= lessonCount(a)) return { name: 'notFound' };
       return { name: 'lesson', moduleId: a, lessonIndex: index };
     }
     case 'review':
       return { name: 'review' };
-    case 'games':
-      return { name: 'games' };
-    case 'game':
-      return a && isGameId(a) ? { name: 'game', gameId: a } : { name: 'notFound' };
     case 'dictionary':
       return { name: 'dictionary' };
     case 'grammar':
@@ -93,6 +86,10 @@ export function parseHash(hash: string): Route {
       return { name: 'profile' };
     case 'account':
       return { name: 'account' };
+    case 'how-it-works':
+      return { name: 'howItWorks' };
+    case 'support':
+      return { name: 'support' };
     case 'legal':
       return a && isLegalDocId(a) ? { name: 'legal', docId: a } : { name: 'notFound' };
     case 'about':
@@ -102,7 +99,7 @@ export function parseHash(hash: string): Route {
   }
 }
 
-/** Перейти по внутреннему пути, например navigate('/modules'). */
+/** Перейти по внутреннему пути, например navigate('/path'). */
 export function navigate(path: string): void {
   if (typeof window === 'undefined') return;
   const clean = path.startsWith('/') ? path : `/${path}`;

@@ -1,15 +1,8 @@
 import type { ReactNode } from 'react';
+import { useReminder } from '../lib/notifications';
 import { navigate, useRoute, type Route } from '../lib/router';
 import { useStore } from '../lib/store';
-import {
-  IconBook,
-  IconChart,
-  IconGames,
-  IconModules,
-  IconPath,
-  IconSliders,
-  IconStar,
-} from './Icons';
+import { IconBook, IconChart, IconPath, IconSliders, IconStar, IconX } from './Icons';
 import { LogoMark } from './ui';
 
 interface Tab {
@@ -20,27 +13,11 @@ interface Tab {
 }
 
 const TABS: Tab[] = [
-  { path: '/path', label: 'Путь', icon: <IconPath size={22} />, active: (r) => r.name === 'path' },
   {
-    path: '/modules',
-    label: 'Модули',
-    icon: <IconModules size={22} />,
-    active: (r) =>
-      r.name === 'modules' ||
-      r.name === 'module' ||
-      r.name === 'lesson' ||
-      r.name === 'grammar' ||
-      r.name === 'grammarDetail' ||
-      r.name === 'dialogues' ||
-      r.name === 'dialogue' ||
-      r.name === 'reading' ||
-      r.name === 'readingDetail',
-  },
-  {
-    path: '/games',
-    label: 'Игры',
-    icon: <IconGames size={24} />,
-    active: (r) => r.name === 'games' || r.name === 'game',
+    path: '/path',
+    label: 'Обучение',
+    icon: <IconPath size={22} />,
+    active: (r) => r.name === 'path' || r.name === 'module' || r.name === 'lesson',
   },
   { path: '/dictionary', label: 'Словарь', icon: <IconBook size={22} />, active: (r) => r.name === 'dictionary' },
   { path: '/progress', label: 'Прогресс', icon: <IconChart size={22} />, active: (r) => r.name === 'progress' },
@@ -48,7 +25,8 @@ const TABS: Tab[] = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const route = useRoute();
-  const { state } = useStore();
+  const { state, updateSettings } = useStore();
+  const reminder = useReminder(state, (today) => updateSettings({ lastReminderDate: today }));
 
   return (
     <div className="shell">
@@ -69,10 +47,33 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label="Профиль и настройки"
             title="Профиль и настройки"
           >
-            {state.name ? <span className="avatar-letter">{state.name.slice(0, 1).toUpperCase()}</span> : <IconSliders size={19} />}
+            {state.avatar ? (
+              <img src={state.avatar} alt="" className="avatar-img" />
+            ) : state.name ? (
+              <span className="avatar-letter">{state.name.slice(0, 1).toUpperCase()}</span>
+            ) : (
+              <IconSliders size={19} />
+            )}
           </button>
         </div>
       </header>
+
+      {reminder.message ? (
+        <div className="reminder-banner" role="status">
+          <div className="reminder-text">
+            <strong>{reminder.message.title}</strong>
+            <span>{reminder.message.body}</span>
+          </div>
+          <button
+            type="button"
+            className="icon-btn reminder-close"
+            onClick={reminder.dismiss}
+            aria-label="Скрыть напоминание"
+          >
+            <IconX size={18} />
+          </button>
+        </div>
+      ) : null}
 
       <main className="main">{children}</main>
 

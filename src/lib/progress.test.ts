@@ -118,6 +118,48 @@ describe('progress: профиль и настройки', () => {
     expect(updateSettings(dark, { theme: 'light' }).theme).toBe('light');
     expect(updateSettings(base, { theme: 'neon' as never }).theme).toBe('light');
   });
+
+  it('хранит фотографию профиля только как data URL изображения в пределах лимита', () => {
+    const base = onboarded();
+    const photo = 'data:image/jpeg;base64,AAAA';
+    expect(updateSettings(base, { avatar: photo }).avatar).toBe(photo);
+    expect(updateSettings(base, { avatar: 'https://example.com/a.jpg' }).avatar).toBe('');
+    expect(updateSettings(base, { avatar: 'javascript:alert(1)' }).avatar).toBe('');
+    expect(updateSettings(base, { avatar: `data:image/png;base64,${'a'.repeat(400_001)}` }).avatar).toBe('');
+    expect(updateSettings(base, { avatar: photo }).avatar).toBe(photo);
+    expect(updateSettings(base, { avatar: '' }).avatar).toBe('');
+  });
+
+  it('настраивает уведомления и ограничивает время напоминания', () => {
+    const base = onboarded();
+    expect(base.notifications).toBe(false);
+    expect(base.notifyTime).toBe('19:00');
+    expect(base.notifyReview).toBe(true);
+    expect(base.notifyGoal).toBe(true);
+    expect(base.notifyStreak).toBe(true);
+    expect(base.lastReminderDate).toBeNull();
+
+    const on = updateSettings(base, {
+      notifications: true,
+      notifyTime: '08:30',
+      notifyReview: false,
+      notifyGoal: false,
+      notifyStreak: false,
+    });
+    expect(on.notifications).toBe(true);
+    expect(on.notifyTime).toBe('08:30');
+    expect(on.notifyReview).toBe(false);
+    expect(on.notifyGoal).toBe(false);
+    expect(on.notifyStreak).toBe(false);
+
+    expect(updateSettings(base, { notifyTime: '25:99' }).notifyTime).toBe('19:00');
+    expect(updateSettings(base, { notifyTime: '7:5' }).notifyTime).toBe('19:00');
+    expect(updateSettings(base, { notifyTime: '' }).notifyTime).toBe('19:00');
+
+    const reminded = updateSettings(base, { lastReminderDate: '2026-12-17' });
+    expect(reminded.lastReminderDate).toBe('2026-12-17');
+    expect(updateSettings(reminded, { lastReminderDate: null }).lastReminderDate).toBeNull();
+  });
 });
 
 describe('progress: сохранение и загрузка', () => {
@@ -376,6 +418,49 @@ describe('progress: уроки', () => {
     expect(r1.state.days['2026-12-16'].words).toBe(1);
     expect(r1.unlocked.map((a) => a.id)).not.toContain('words-25'); // 1 слово < 25
   });
+
+  it('мини-игра внутри урока обновляет рекорд и счётчик игр, не добавляя XP сверх урока', () => {
+    const base = onboarded();
+    const res = applyLessonResult(
+      base,
+      {
+        moduleId: 'selam',
+        lessonIndex: 0,
+        correct: 4,
+        total: 6,
+        mistakes: 2,
+        answers: [],
+        games: [
+          { gameId: 'pairs', score: 6 },
+          { gameId: 'quiz', score: 3 },
+        ],
+      },
+      day(2026, 12, 16),
+    );
+    expect(res.xpGained).toBe(10 + 2 * 4);
+    expect(res.state.gamesPlayed).toBe(2);
+    expect(res.state.days['2026-12-16'].games).toBe(2);
+    expect(res.state.gameBest.pairs).toBe(6);
+    expect(res.state.gameBest.quiz).toBe(3);
+    expect(res.state.perfectLessons).toBe(0);
+    expect(res.unlocked.map((a) => a.id)).toContain('first-game');
+    // Повтор с худшим результатом не снижает рекорд.
+    const worse = applyLessonResult(
+      res.state,
+      {
+        moduleId: 'selam',
+        lessonIndex: 0,
+        correct: 4,
+        total: 6,
+        mistakes: 2,
+        answers: [],
+        games: [{ gameId: 'pairs', score: 2 }],
+      },
+      day(2026, 12, 16),
+    );
+    expect(worse.state.gameBest.pairs).toBe(6);
+    expect(worse.state.gamesPlayed).toBe(3);
+  });
 });
 
 describe('progress: серия дней', () => {
@@ -438,25 +523,25 @@ describe('progress: повторение и игры', () => {
     const base = onboarded();
     const g1 = applyGameResult(base, {
       gameId: 'quiz',
-      xp: 14,
-      score: 7,
+      xp: 8,
+      score: 3,
       answers: [
         { wordId: 'selam', correct: true },
         { wordId: 'ev', correct: true },
       ],
     }, day(2026, 12, 16));
-    expect(g1.xpGained).toBe(14);
-    expect(g1.state.xp).toBe(14);
+    expect(g1.xpGained).toBe(8);
+    expect(g1.state.xp).toBe(8);
     expect(g1.state.gamesPlayed).toBe(1);
-    expect(g1.state.days['2026-12-16']).toEqual({ xp: 14, lessons: 0, games: 1, words: 0 });
-    expect(g1.state.gameBest).toEqual({ quiz: 7 });
+    expect(g1.state.days['2026-12-16']).toEqual({ xp: 8, lessons: 0, games: 1, words: 0 });
+    expect(g1.state.gameBest).toEqual({ quiz: 3 });
     expect(g1.state.srs.selam.box).toBe(1);
     expect(g1.unlocked.map((a) => a.id)).toEqual(['first-game']);
 
     const g2 = applyGameResult(g1.state, { gameId: 'quiz', xp: 6, score: 3, answers: [] }, day(2026, 12, 16));
-    expect(g2.state.gameBest.quiz).toBe(7);
+    expect(g2.state.gameBest.quiz).toBe(3);
     expect(g2.state.gamesPlayed).toBe(2);
-    expect(g2.state.xp).toBe(20);
+    expect(g2.state.xp).toBe(14);
     expect(g2.unlocked).toEqual([]);
 
     const g3 = applyGameResult(g2.state, { gameId: 'quiz', xp: 20, score: 10, answers: [] }, day(2026, 12, 16));

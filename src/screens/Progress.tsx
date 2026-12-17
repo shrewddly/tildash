@@ -4,15 +4,14 @@ import { Mascot } from '../components/Mascot';
 import { ProgressBar, Ring, ScreenHeader } from '../components/ui';
 import { formatDayMonth, lastNDays, todayKey, weekdayShort } from '../lib/dates';
 import { percent, pluralDays } from '../lib/format';
-import { LESSON_COUNT } from '../lib/lessons';
+import { totalLessonCount } from '../lib/lessons';
 import { currentStreak, levelInfo, todayXp } from '../lib/progress';
 import { useStore } from '../lib/store';
-import { MODULES } from '../data';
 
 const GAME_RECORDS: { id: string; title: string; emoji: string; suffix: string }[] = [
-  { id: 'flashcards', title: 'Карточки', emoji: '🃏', suffix: 'из 10 слов' },
-  { id: 'pairs', title: 'Паралар', emoji: '🧩', suffix: 'из 16 пар' },
-  { id: 'quiz', title: 'Викторина', emoji: '🧠', suffix: 'из 10 ответов' },
+  { id: 'flashcards', title: 'Карточки', emoji: '🃏', suffix: 'из 6 слов' },
+  { id: 'pairs', title: 'Паралар', emoji: '🧩', suffix: 'из 6 пар' },
+  { id: 'quiz', title: 'Викторина', emoji: '🧠', suffix: 'из 6 ответов' },
   { id: 'starfall', title: 'Жылдыз', emoji: '💫', suffix: 'звёзд' },
 ];
 
@@ -29,6 +28,7 @@ export function ProgressScreen() {
   const totalWords = WORDS.length;
   const unlockedCount = ACHIEVEMENTS.filter((a) => state.achievements[a.id]).length;
   const playedAnyGame = state.gamesPlayed > 0;
+  const totalLessons = totalLessonCount();
 
   const heatLevel = (xp: number): number => {
     if (xp <= 0) return 0;
@@ -80,7 +80,7 @@ export function ProgressScreen() {
             🎓
           </span>
           <span className="stat-card-value">{stats.lessonsCompleted}</span>
-          <span className="stat-card-label">уроков пройдено из {MODULES.length * LESSON_COUNT}</span>
+          <span className="stat-card-label">уроков пройдено из {totalLessons}</span>
         </div>
         <div className="stat-card">
           <span className="stat-card-emoji" aria-hidden="true">
@@ -120,7 +120,7 @@ export function ProgressScreen() {
             🎮
           </span>
           <span className="stat-card-value">{stats.gamesPlayed}</span>
-          <span className="stat-card-label">сыграно партий</span>
+          <span className="stat-card-label">мини-игр в уроках</span>
         </div>
       </section>
 
@@ -228,7 +228,7 @@ export function ProgressScreen() {
 
       <section className="section">
         <div className="section-head">
-          <h2 className="section-title">Рекорды в играх</h2>
+          <h2 className="section-title">Рекорды в мини-играх</h2>
           <IconTrophy size={18} />
         </div>
         {playedAnyGame ? (
@@ -248,7 +248,7 @@ export function ProgressScreen() {
         ) : (
           <div className="empty-state empty-state-soft">
             <Mascot mood="thinking" size={110} />
-            <p>Вы ещё не играли. Загляните в раздел «Игры» — там четыре способа повторить слова весело.</p>
+            <p>Вы ещё не встречали мини-игры. Они встроены в уроки — там четыре способа повторить слова весело.</p>
           </div>
         )}
       </section>

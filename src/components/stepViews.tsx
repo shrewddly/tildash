@@ -30,6 +30,8 @@ import { AudioButton } from './ui';
 export interface StepDonePayload {
   correct?: boolean;
   answers?: WordAnswer[];
+  /** Результат встроенной мини-игры для рекордов и достижений. */
+  game?: { gameId: string; score: number };
 }
 
 type Done = (payload?: StepDonePayload) => void;

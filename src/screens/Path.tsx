@@ -1,16 +1,17 @@
 import type { CSSProperties } from 'react';
-import { MODULES } from '../data';
+import { MODULE_DIALOGUE, MODULE_READING, MODULES } from '../data';
 import { IconCheck, IconFlame, IconLock, IconPlay, IconRepeat, IconStar } from '../components/Icons';
 import { Mascot } from '../components/Mascot';
-import { Ring } from '../components/ui';
+import { ProgressBar, Ring } from '../components/ui';
 import { todayKey } from '../lib/dates';
 import { pluralDays, pluralLessons } from '../lib/format';
 import {
-  LESSON_COUNT,
   completedInModule,
   generateLesson,
   getNextLesson,
+  lessonCount,
   lessonKey,
+  totalLessonCount,
 } from '../lib/lessons';
 import { currentStreak, todayXp } from '../lib/progress';
 import { navigate } from '../lib/router';
@@ -43,6 +44,7 @@ export function PathScreen() {
   const nextModule = next ? MODULES.find((m) => m.id === next.moduleId) ?? null : null;
   const nextSpec = next ? generateLesson(next.moduleId, next.lessonIndex) : null;
   const hello = `${greeting()}${state.name ? `, ${state.name}` : ''}!`;
+  const totalLessons = totalLessonCount();
 
   return (
     <div className="screen">
@@ -51,7 +53,7 @@ export function PathScreen() {
           <h1 className="hero-greeting">{hello}</h1>
           <p className="hero-sub">
             {goalMet
-              ? 'Цель на сегодня выполнена. Можно повторить слова или сыграть в игру!'
+              ? 'Цель на сегодня выполнена. Можно повторить слова или пройти ещё один урок.'
               : `До цели дня осталось ${Math.max(0, state.dailyGoalXp - xpToday)} XP.`}
           </p>
           <div className="hero-chips">
@@ -94,13 +96,13 @@ export function PathScreen() {
             <span className="btn-cta-text">
               <span>Продолжить: {nextModule.titleRu}</span>
               <span className="btn-cta-sub">
-                Урок {next.lessonIndex + 1} · {nextSpec.title}
+                Урок {next.lessonIndex + 1} из {lessonCount(next.moduleId)} · {nextSpec.title}
               </span>
             </span>
           </button>
         ) : (
-          <button type="button" className="btn btn-teal btn-block btn-lg" onClick={() => navigate('/games')}>
-            Все {pluralLessons(MODULES.length * LESSON_COUNT)} пройдены — играть!
+          <button type="button" className="btn btn-teal btn-block btn-lg" onClick={() => navigate('/review')}>
+            Все {pluralLessons(totalLessons)} пройдены — повторить слова!
           </button>
         )}
 
@@ -124,19 +126,22 @@ export function PathScreen() {
 
       <section className="path-section">
         <div className="section-head">
-          <h2 className="section-title">Ваш путь</h2>
+          <h2 className="section-title">Модули курса</h2>
           <span className="section-note">
-            {MODULES.length} модулей · {pluralLessons(MODULES.length * LESSON_COUNT)}
+            {MODULES.length} модулей · {pluralLessons(totalLessons)}
           </span>
         </div>
 
         <ol className="path-list">
-          {MODULES.map((m, mi) => {
+          {MODULES.map((m) => {
+            const count = lessonCount(m.id);
             const done = completedInModule(state.completedLessons, m.id);
-            const isDone = done === LESSON_COUNT;
+            const isDone = done === count;
             const isNextModule = next?.moduleId === m.id;
+            const hasDialogue = !!MODULE_DIALOGUE[m.id];
+            const hasReading = !!MODULE_READING[m.id];
             return (
-              <li key={m.id} className={`path-item ${mi % 2 === 1 ? 'path-item-right' : ''}`}>
+              <li key={m.id} className="path-item">
                 <button
                   type="button"
                   className={`path-module ${isNextModule ? 'is-current' : ''}`}
@@ -149,7 +154,7 @@ export function PathScreen() {
                   <span className="path-info">
                     <span className="path-title">{m.titleRu}</span>
                     <span className="path-sub">
-                      {state.script === 'lat' ? m.title : m.titleCyr} · {done} из {LESSON_COUNT} уроков
+                      {state.script === 'lat' ? m.title : m.titleCyr} · {done} из {count} уроков
                     </span>
                   </span>
                   {isDone ? (
@@ -159,8 +164,23 @@ export function PathScreen() {
                   ) : null}
                 </button>
 
+                <p className="path-desc">{m.description}</p>
+                <div className="path-meta">
+                  <ProgressBar
+                    value={done / count}
+                    color={m.color}
+                    label={`${m.titleRu}: пройдено ${done} из ${count}`}
+                  />
+                  <div className="path-tags">
+                    <span className="mini-tag">{m.grammarIds.length} тема грамматики</span>
+                    {hasDialogue ? <span className="mini-tag">диалог</span> : null}
+                    {hasReading ? <span className="mini-tag">чтение</span> : null}
+                    <span className="mini-tag">мини-игры</span>
+                  </div>
+                </div>
+
                 <div className="path-lessons">
-                  {Array.from({ length: LESSON_COUNT }, (_, i) => {
+                  {Array.from({ length: count }, (_, i) => {
                     const completed = !!state.completedLessons[lessonKey(m.id, i)];
                     const unlocked = i === 0 || !!state.completedLessons[lessonKey(m.id, i - 1)];
                     const current = isNextModule && next?.lessonIndex === i;

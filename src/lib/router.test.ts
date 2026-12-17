@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DIALOGUES, GRAMMAR, READINGS } from '../data';
+import { lessonCount, totalLessonCount } from './lessons';
 import { parseHash } from './router';
 
 describe('router: parseHash', () => {
@@ -11,10 +12,14 @@ describe('router: parseHash', () => {
     expect(parseHash('#path')).toEqual({ name: 'path' });
   });
 
-  it('основные разделы', () => {
-    expect(parseHash('#/modules')).toEqual({ name: 'modules' });
+  it('основные разделы и бывшие вкладки «Модули» и «Игры» ведут в обучение', () => {
+    expect(parseHash('#/modules')).toEqual({ name: 'path' });
+    expect(parseHash('#/modules/extra')).toEqual({ name: 'path' });
+    expect(parseHash('#/games')).toEqual({ name: 'path' });
+    for (const id of ['flashcards', 'pairs', 'quiz', 'starfall', 'unknown']) {
+      expect(parseHash(`#/game/${id}`)).toEqual({ name: 'path' });
+    }
     expect(parseHash('#/review')).toEqual({ name: 'review' });
-    expect(parseHash('#/games')).toEqual({ name: 'games' });
     expect(parseHash('#/dictionary')).toEqual({ name: 'dictionary' });
     expect(parseHash('#/grammar')).toEqual({ name: 'grammar' });
     expect(parseHash('#/dialogues')).toEqual({ name: 'dialogues' });
@@ -22,6 +27,8 @@ describe('router: parseHash', () => {
     expect(parseHash('#/progress')).toEqual({ name: 'progress' });
     expect(parseHash('#/profile')).toEqual({ name: 'profile' });
     expect(parseHash('#/account')).toEqual({ name: 'account' });
+    expect(parseHash('#/how-it-works')).toEqual({ name: 'howItWorks' });
+    expect(parseHash('#/support')).toEqual({ name: 'support' });
     expect(parseHash('#/legal/terms')).toEqual({ name: 'legal', docId: 'terms' });
     expect(parseHash('#/legal/privacy')).toEqual({ name: 'legal', docId: 'privacy' });
     expect(parseHash('#/legal/consent')).toEqual({ name: 'legal', docId: 'consent' });
@@ -37,20 +44,20 @@ describe('router: parseHash', () => {
 
     expect(parseHash('#/lesson/selam/0')).toEqual({ name: 'lesson', moduleId: 'selam', lessonIndex: 0 });
     expect(parseHash('#/lesson/elifbe/3')).toEqual({ name: 'lesson', moduleId: 'elifbe', lessonIndex: 3 });
-    expect(parseHash('#/lesson/selam/4')).toEqual({ name: 'notFound' });
+    expect(parseHash(`#/lesson/selam/${lessonCount('selam') - 1}`)).toEqual({
+      name: 'lesson',
+      moduleId: 'selam',
+      lessonIndex: lessonCount('selam') - 1,
+    });
+    expect(parseHash(`#/lesson/selam/${lessonCount('selam')}`)).toEqual({ name: 'notFound' });
+    expect(parseHash(`#/lesson/elifbe/${lessonCount('elifbe')}`)).toEqual({ name: 'notFound' });
     expect(parseHash('#/lesson/selam/-1')).toEqual({ name: 'notFound' });
     expect(parseHash('#/lesson/selam/abc')).toEqual({ name: 'notFound' });
     expect(parseHash('#/lesson/selam/1.5')).toEqual({ name: 'notFound' });
     expect(parseHash('#/lesson/selam')).toEqual({ name: 'notFound' });
     expect(parseHash('#/lesson/unknown/0')).toEqual({ name: 'notFound' });
-  });
-
-  it('игры: известные id и 404 для остальных', () => {
-    for (const id of ['flashcards', 'pairs', 'quiz', 'starfall']) {
-      expect(parseHash(`#/game/${id}`)).toEqual({ name: 'game', gameId: id });
-    }
-    expect(parseHash('#/game/unknown')).toEqual({ name: 'notFound' });
-    expect(parseHash('#/game')).toEqual({ name: 'notFound' });
+    // Все уроки курса доступны по адресу.
+    expect(totalLessonCount()).toBeGreaterThan(0);
   });
 
   it('грамматика, диалоги и тексты открываются по существующим id', () => {
@@ -66,7 +73,6 @@ describe('router: parseHash', () => {
 
   it('неизвестные пути дают notFound', () => {
     expect(parseHash('#/nope')).toEqual({ name: 'notFound' });
-    expect(parseHash('#/modules/extra')).toEqual({ name: 'modules' });
     expect(parseHash('#/selam')).toEqual({ name: 'notFound' });
   });
 

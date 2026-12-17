@@ -12,8 +12,8 @@ export function NotFoundScreen() {
           <button type="button" className="btn btn-primary" onClick={() => navigate('/path')}>
             На главную
           </button>
-          <button type="button" className="btn btn-ghost" onClick={() => navigate('/modules')}>
-            К модулям
+          <button type="button" className="btn btn-ghost" onClick={() => navigate('/progress')}>
+            К прогрессу
           </button>
         </div>
       </div>

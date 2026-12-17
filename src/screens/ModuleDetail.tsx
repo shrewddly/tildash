@@ -20,13 +20,14 @@ import {
 } from '../components/Icons';
 import { ProgressBar, ScreenHeader } from '../components/ui';
 import {
-  LESSON_COUNT,
   completedInModule,
   generateLesson,
   getNextLesson,
   gradedSteps,
+  lessonCount,
   lessonKey,
 } from '../lib/lessons';
+import { pluralLessons } from '../lib/format';
 import { navigate } from '../lib/router';
 import { useStore } from '../lib/store';
 
@@ -34,6 +35,7 @@ export function ModuleDetailScreen({ moduleId }: { moduleId: ModuleId }) {
   const { state } = useStore();
   const script = state.script;
   const mod = MODULE_MAP[moduleId];
+  const count = lessonCount(moduleId);
   const done = completedInModule(state.completedLessons, moduleId);
   const nextGlobal = getNextLesson(state.completedLessons);
   const words = wordsOfModule(moduleId);
@@ -43,15 +45,17 @@ export function ModuleDetailScreen({ moduleId }: { moduleId: ModuleId }) {
   const readingId = MODULE_READING[moduleId];
   const dialogue = dialogueId ? getDialogue(dialogueId) : null;
   const reading = readingId ? getReading(readingId) : null;
+  const lessons = Array.from({ length: count }, (_, i) => generateLesson(moduleId, i));
+  const maxLessonXp = Math.max(...lessons.map((l) => 10 + 2 * gradedSteps(l).length));
 
-  const nextIndex = Array.from({ length: LESSON_COUNT }, (_, i) => i).find(
+  const nextIndex = Array.from({ length: count }, (_, i) => i).find(
     (i) => !state.completedLessons[lessonKey(moduleId, i)],
   );
   const startIndex = nextIndex ?? 0;
 
   return (
     <div className="screen" style={{ '--accent': mod.color } as CSSProperties}>
-      <ScreenHeader title={mod.titleRu} subtitle={`${mod.title} · ${mod.titleCyr}`} backTo="/modules" emoji={mod.emoji} />
+      <ScreenHeader title={mod.titleRu} subtitle={`${mod.title} · ${mod.titleCyr}`} backTo="/path" emoji={mod.emoji} />
 
       <section className="module-hero">
         <p className="module-hero-desc">{mod.description}</p>
@@ -59,9 +63,9 @@ export function ModuleDetailScreen({ moduleId }: { moduleId: ModuleId }) {
           <strong>Как запомнить:</strong> {mod.analogy}
         </p>
         <div className="module-hero-progress">
-          <ProgressBar value={done / LESSON_COUNT} color={mod.color} label={`Пройдено ${done} из ${LESSON_COUNT} уроков`} />
+          <ProgressBar value={done / count} color={mod.color} label={`Пройдено ${done} из ${count} уроков`} />
           <span className="module-hero-count">
-            {done} из {LESSON_COUNT} уроков
+            {done} из {count} уроков
           </span>
         </div>
         <button
@@ -75,11 +79,15 @@ export function ModuleDetailScreen({ moduleId }: { moduleId: ModuleId }) {
       </section>
 
       <section className="section">
-        <h2 className="section-title">Уроки</h2>
-        <p className="section-note">Уроки открываются по порядку. В каждом — до 34 XP.</p>
+        <div className="section-head">
+          <h2 className="section-title">Уроки</h2>
+          <span className="section-note">{pluralLessons(count)}</span>
+        </div>
+        <p className="section-note">
+          Уроки открываются по порядку. В каждом — {Math.min(...lessons.map((l) => l.steps.length))}–{Math.max(...lessons.map((l) => l.steps.length))} шагов и до {maxLessonXp} XP.
+        </p>
         <ol className="lesson-cards">
-          {Array.from({ length: LESSON_COUNT }, (_, i) => {
-            const spec = generateLesson(moduleId, i);
+          {lessons.map((spec, i) => {
             const graded = gradedSteps(spec).length;
             const maxXp = 10 + 2 * graded;
             const completed = !!state.completedLessons[lessonKey(moduleId, i)];

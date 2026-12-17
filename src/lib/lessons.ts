@@ -17,7 +17,7 @@ import {
 } from '../data';
 import type { ChoiceItem, GrammarExample, GrammarTable, ModuleId, Phrase, Word } from '../data/types';
 import { normalizeAnswer, tokenizePhrase } from './answer';
-import { seededShuffle } from './random';
+import { hashString, seededShuffle } from './random';
 
 // ── Типы шагов урока ────────────────────────────────────────────────────
 
@@ -71,6 +71,14 @@ export interface BuilderStep {
   /** Лишние слова-дистракторы (id слов), которые не входят в предложение. */
   distractors: string[];
 }
+export type LessonGameKind = 'flashcards' | 'pairs' | 'quiz' | 'starfall';
+/** Мини-игра внутри урока: слова берутся из текущего модуля. */
+export interface GameStep {
+  kind: 'game';
+  id: string;
+  game: LessonGameKind;
+  wordIds: string[];
+}
 export interface DialogueStep {
   kind: 'dialogue';
   id: string;
@@ -91,10 +99,11 @@ export type Step =
   | ListenStep
   | MatchStep
   | BuilderStep
+  | GameStep
   | DialogueStep
   | ReadingStep;
 
-export type GradedStep = FlashcardStep | ChoiceStep | ListenStep | MatchStep | BuilderStep;
+export type GradedStep = FlashcardStep | ChoiceStep | ListenStep | MatchStep | BuilderStep | GameStep;
 
 export function isGradedStep(step: Step): step is GradedStep {
   return (
@@ -102,7 +111,8 @@ export function isGradedStep(step: Step): step is GradedStep {
     step.kind === 'choice' ||
     step.kind === 'listen' ||
     step.kind === 'match' ||
-    step.kind === 'builder'
+    step.kind === 'builder' ||
+    step.kind === 'game'
   );
 }
 
@@ -116,7 +126,40 @@ export interface LessonSpec {
   isReview?: boolean;
 }
 
-export const LESSON_COUNT = 4;
+/**
+ * Количество уроков в каждом модуле: от 6 до 10, в зависимости от объёма
+ * и сложности темы. Внутри модуля уроки разные по набору игр и слов.
+ */
+export const LESSON_COUNTS: Record<ModuleId, number> = {
+  elifbe: 6,
+  selam: 7,
+  tanisuv: 8,
+  qoranta: 8,
+  sayilar: 9,
+  renkler: 7,
+  ash: 10,
+  ev: 8,
+  tabiat: 10,
+  vaqit: 9,
+  ten: 9,
+  kiyim: 8,
+  yol: 9,
+  sheer: 9,
+  kesp: 9,
+  mevsim: 8,
+};
+
+export const MIN_LESSON_COUNT = 6;
+export const MAX_LESSON_COUNT = 10;
+
+export function lessonCount(moduleId: ModuleId): number {
+  return LESSON_COUNTS[moduleId];
+}
+
+export function totalLessonCount(): number {
+  return MODULES.reduce((sum, mod) => sum + lessonCount(mod.id), 0);
+}
+
 export type RegularModuleId = Exclude<ModuleId, 'elifbe'>;
 
 export function lessonKey(moduleId: ModuleId, lessonIndex: number): string {
@@ -130,16 +173,28 @@ const REGULAR_LESSONS = [
   { title: 'Диалог и чтение', subtitle: 'Понимаем живую речь и тексты' },
 ];
 
+const EXTRA_REGULAR_LESSONS = [
+  { title: 'Игры со словами', subtitle: 'Закрепляем слова в мини-играх' },
+  { title: 'Слова и фразы', subtitle: 'Собираем предложения и тренируем слух' },
+  { title: 'Чтение и перевод', subtitle: 'Узнаём слова в живом контексте' },
+  { title: 'Тренировка памяти', subtitle: 'Карточки, пары и быстрый выбор' },
+  { title: 'Повторение и смекалка', subtitle: 'Смешанные задания без повторов' },
+  { title: 'Слушаем и играем', subtitle: 'Аудирование и звёздная игра' },
+];
+
 const ELIFBE_LESSONS = [
   { title: 'Гласные звуки', subtitle: '8 гласных и первые слова' },
   { title: 'Согласные', subtitle: '16 привычных согласных' },
   { title: 'Особые звуки', subtitle: 'Q, Ğ, Ñ, C, Ç, Ş, H' },
   { title: 'Читаем слова', subtitle: 'Складываем буквы в слова' },
+  { title: 'Играем с буквами', subtitle: 'Пары, слова и быстрый выбор' },
+  { title: 'Чтение и игра', subtitle: 'Закрепляем чтение в мини-игре' },
 ];
 
 export function lessonMeta(moduleId: ModuleId, index: number): { title: string; subtitle: string } {
-  const list = moduleId === 'elifbe' ? ELIFBE_LESSONS : REGULAR_LESSONS;
-  return list[index] ?? list[0];
+  if (moduleId === 'elifbe') return ELIFBE_LESSONS[index] ?? ELIFBE_LESSONS[0];
+  if (index < REGULAR_LESSONS.length) return REGULAR_LESSONS[index] ?? REGULAR_LESSONS[0];
+  return EXTRA_REGULAR_LESSONS[(index - REGULAR_LESSONS.length) % EXTRA_REGULAR_LESSONS.length];
 }
 
 // ── Вспомогательные генераторы ──────────────────────────────────────────
@@ -148,6 +203,7 @@ export function lessonMeta(moduleId: ModuleId, index: number): { title: string; 
 function cycleTake<T>(list: readonly T[], start: number, count: number): T[] {
   const out: T[] = [];
   const n = list.length;
+  if (n === 0) return out;
   const limit = Math.min(count, n);
   for (let i = 0; i < limit; i++) out.push(list[(start + i) % n]);
   return out;
@@ -201,17 +257,33 @@ function makeListen(word: Word, pool: readonly Word[], seed: string): ListenStep
   return { kind: 'listen', id: seed, wordId: word.id, options, answer: options.indexOf(word.ru) };
 }
 
-/** Подобрать лишние слова для сборки предложения: они не должны совпадать со словами фразы. */
+/** Убрать восклицательные знаки из фраз для сборки предложения. */
+function stripExclamation(text: string): string {
+  return text.replace(/!+/g, '').replace(/\s{2,}/g, ' ').trim();
+}
+
+function cleanPhrase(phrase: Phrase): Phrase {
+  return {
+    ...phrase,
+    lat: stripExclamation(phrase.lat),
+    cyr: stripExclamation(phrase.cyr),
+    ru: stripExclamation(phrase.ru),
+  };
+}
+
+/** Подобрать лишние слова для сборки предложения: они не должны совпадать со словами фразы
+ * и со словами, которые уже встречались в заданиях этого урока. */
 function pickBuilderDistractors(
   phrase: Phrase,
   pool: readonly Word[],
   seed: string,
   count: number,
+  excludedIds: ReadonlySet<string> = new Set(),
 ): string[] {
   const used = new Set(
     [...tokenizePhrase(phrase.lat), ...tokenizePhrase(phrase.cyr)].map((t) => normalizeAnswer(t)),
   );
-  const candidates = [...pool, ...WORDS];
+  const candidates = [...pool, ...WORDS].filter((w) => !excludedIds.has(w.id));
   const chosen: string[] = [];
   const seenForms = new Set<string>();
   for (const w of seededShuffle(candidates, seed)) {
@@ -227,8 +299,77 @@ function pickBuilderDistractors(
   return chosen;
 }
 
-function makeBuilderStep(id: string, phrase: Phrase, pool: readonly Word[], seed: string): BuilderStep {
-  return { kind: 'builder', id, phrase, distractors: pickBuilderDistractors(phrase, pool, `${seed}:distractors`, 5) };
+/** Всего в наборе для сборки — 5 плиток: слова предложения и лишние слова вместе. */
+export const BUILDER_TILES = 5;
+
+function makeBuilderStep(
+  id: string,
+  phrase: Phrase,
+  pool: readonly Word[],
+  seed: string,
+  excludedIds: ReadonlySet<string> = new Set(),
+): BuilderStep {
+  const clean = cleanPhrase(phrase);
+  const tokens = tokenizePhrase(clean.lat);
+  const extra = Math.max(0, BUILDER_TILES - tokens.length);
+  return {
+    kind: 'builder',
+    id,
+    phrase: clean,
+    distractors: extra > 0 ? pickBuilderDistractors(clean, pool, `${seed}:distractors`, extra, excludedIds) : [],
+  };
+}
+
+function makeGameStep(id: string, game: LessonGameKind, words: readonly Word[]): GameStep {
+  return { kind: 'game', id, game, wordIds: uniqueByRu(words, 6).map((w) => w.id) };
+}
+
+function uniqueByRu(words: readonly Word[], count: number): Word[] {
+  const seen = new Set<string>();
+  const out: Word[] = [];
+  for (const w of words) {
+    if (seen.has(w.ru)) continue;
+    seen.add(w.ru);
+    out.push(w);
+    if (out.length >= count) break;
+  }
+  return out;
+}
+
+/** Фокусные слова урока: до 16 разных слов, окно равномерно сдвигается по модулю. */
+function focusWords(order: readonly Word[], moduleId: RegularModuleId, index: number, count = 16): Word[] {
+  const n = order.length;
+  if (n === 0) return [];
+  const start = Math.floor((index * n) / lessonCount(moduleId)) % n;
+  const picked: Word[] = [];
+  const seenRu = new Set<string>();
+  const seenId = new Set<string>();
+  // Сначала берём по кругу, затем при необходимости добираем остальные слова модуля.
+  for (const w of [...cycleTake(order, start, count), ...order]) {
+    if (seenId.has(w.id) || seenRu.has(w.ru)) continue;
+    seenId.add(w.id);
+    seenRu.add(w.ru);
+    picked.push(w);
+    if (picked.length >= count) break;
+  }
+  return picked;
+}
+
+/** Фразы для сборки: в каждом уроке свой набор без повторов внутри урока. */
+function lessonPhrases(moduleId: RegularModuleId, index: number, count: number): Phrase[] {
+  const pool = seededShuffle(PHRASES[moduleId], `${moduleId}:phrases`).filter(
+    (p) => tokenizePhrase(stripExclamation(p.lat)).length <= BUILDER_TILES,
+  );
+  const out: Phrase[] = [];
+  for (let k = 0; k < pool.length && out.length < count; k++) {
+    const phrase = pool[(index * count + k) % pool.length];
+    if (!out.some((p) => p.lat === phrase.lat && p.ru === phrase.ru)) out.push(phrase);
+  }
+  return out;
+}
+
+function pluralLessonIndexes(count: number): number[] {
+  return Array.from({ length: count }, (_, i) => i);
 }
 
 function quizById(id: string): ChoiceItem {
@@ -248,7 +389,7 @@ function makeLetterStep(prefix: string, letterId: string): LetterStep {
 function buildElifbeLesson(index: number): LessonSpec {
   const prefix = `elifbe:${index}`;
   const steps: Step[] = [];
-  const meta = ELIFBE_LESSONS[index];
+  const meta = lessonMeta('elifbe', index);
 
   if (index === 0) {
     const vowels = ALPHABET.filter((l) => l.kind === 'vowel');
@@ -272,9 +413,10 @@ function buildElifbeLesson(index: number): LessonSpec {
     steps.push({ kind: 'choice', id: `${prefix}:q1`, item: quizById('elifbe-q1') });
     steps.push({ kind: 'choice', id: `${prefix}:q2`, item: quizById('elifbe-q6') });
     steps.push({ kind: 'choice', id: `${prefix}:q3`, item: quizById('elifbe-q7') });
-    ['ana', 'ev', 'ay', 'on', 'alma'].forEach((id, i) =>
+    ['ana', 'ev', 'ay', 'on'].forEach((id, i) =>
       steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: id }),
     );
+    steps.push(makeGameStep(`${prefix}:game`, 'pairs', ['at', 'et', 'oda', 'alma'].map(getWord)));
   } else if (index === 1) {
     const regular = ALPHABET.filter((l) => l.group === 'regular');
     steps.push({
@@ -294,10 +436,15 @@ function buildElifbeLesson(index: number): LessonSpec {
       title: 'Читаем слова',
       wordIds: ['baba', 'kitap', 'masa', 'nar', 'suv', 'sari'],
     });
-    (['kitap', 'suv', 'masa'] as const).forEach((id, i) =>
+    steps.push({ kind: 'match', id: `${prefix}:match`, wordIds: ['baba', 'nar', 'qush', 'gol'] });
+    ['kitap', 'suv', 'masa'].forEach((id, i) =>
       steps.push(makeChoice(getWord(id), WORDS, `${prefix}:choice:${i}`, i === 1)),
     );
-    steps.push({ kind: 'match', id: `${prefix}:match`, wordIds: ['baba', 'kitap', 'masa', 'nar', 'suv'] });
+    steps.push(makeListen(getWord('qar'), WORDS, `${prefix}:listen`));
+    ['sari', 'jyldyz'].forEach((id, i) =>
+      steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: id }),
+    );
+    steps.push(makeGameStep(`${prefix}:game`, 'flashcards', ['alma', 'deniz', 'at', 'ev', 'qave', 'chay'].map(getWord)));
   } else if (index === 2) {
     const special = ALPHABET.filter((l) => l.group === 'special');
     steps.push({
@@ -320,10 +467,10 @@ function buildElifbeLesson(index: number): LessonSpec {
     ['elifbe-q2', 'elifbe-q3', 'elifbe-q4', 'elifbe-q5', 'elifbe-q8', 'elifbe-q9', 'elifbe-q10'].forEach((qid, i) =>
       steps.push({ kind: 'choice', id: `${prefix}:q:${i}`, item: quizById(qid) }),
     );
-    ['chay', 'qave', 'deniz', 'sheker'].forEach((id, i) =>
-      steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: id }),
-    );
-  } else {
+    steps.push(makeGameStep(`${prefix}:game`, 'quiz', ['chay', 'qave', 'deniz', 'sheker'].map(getWord)));
+    steps.push(makeListen(getWord('dagh'), WORDS, `${prefix}:listen:0`));
+    steps.push({ kind: 'flashcard', id: `${prefix}:card:0`, wordId: 'yaghmur' });
+  } else if (index === 3) {
     steps.push({
       kind: 'info',
       id: `${prefix}:info:reading`,
@@ -337,16 +484,56 @@ function buildElifbeLesson(index: number): LessonSpec {
       title: 'Первые прочитанные слова',
       wordIds: [...ALPHABET_READING_WORDS],
     });
-    steps.push({ kind: 'match', id: `${prefix}:match`, wordIds: ['alma', 'balyq', 'qush', 'qar', 'gol'] });
-    ['deniz', 'jyldyz', 'at', 'alma'].forEach((id, i) =>
-      steps.push(makeListen(getWord(id), WORDS, `${prefix}:listen:${i}`)),
-    );
-    ['alma', 'qush', 'gol', 'deniz'].forEach((id, i) =>
+    steps.push({ kind: 'match', id: `${prefix}:match`, wordIds: ['alma', 'balyq', 'qush', 'qar'] });
+    steps.push(makeGameStep(`${prefix}:game`, 'starfall', ['gol', 'deniz', 'jyldyz', 'at'].map(getWord)));
+    ['ev', 'on', 'ay'].forEach((id, i) =>
       steps.push(makeChoice(getWord(id), WORDS, `${prefix}:choice:${i}`, i % 2 === 1)),
     );
-    ['gol', 'deniz', 'jyldyz', 'at'].forEach((id, i) =>
+    steps.push(makeListen(getWord('ana'), WORDS, `${prefix}:listen`));
+    ['kitap', 'suv'].forEach((id, i) =>
       steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: id }),
     );
+  } else if (index === 4) {
+    steps.push({
+      kind: 'info',
+      id: `${prefix}:info:games`,
+      title: 'Играем с буквами',
+      text: 'Слова из первых уроков легко запомнить в игре. Сопоставьте слово и перевод, соберите пары в мини-игре «Паралар» и ответьте на вопросы о чтении. Старайтесь не подглядывать в подсказки — так слова запоминаются надёжнее.',
+    });
+    steps.push({ kind: 'match', id: `${prefix}:match`, wordIds: ['alma', 'qush', 'qar', 'gol'] });
+    steps.push(makeGameStep(`${prefix}:game`, 'pairs', ['deniz', 'jyldyz', 'at', 'ev'].map(getWord)));
+    ['kitap', 'suv', 'masa', 'baba'].forEach((id, i) => {
+      if (i % 3 === 0) steps.push(makeListen(getWord(id), WORDS, `${prefix}:listen:${i}`));
+      else if (i % 3 === 1) steps.push(makeChoice(getWord(id), WORDS, `${prefix}:choice:${i}`, false));
+      else steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: id });
+    });
+    ['chay', 'qave'].forEach((id, i) =>
+      steps.push({ kind: 'flashcard', id: `${prefix}:extra:${i}`, wordId: id }),
+    );
+    steps.push(makeListen(getWord('sheker'), WORDS, `${prefix}:listen:extra`));
+  } else {
+    steps.push({
+      kind: 'info',
+      id: `${prefix}:info:final`,
+      title: 'Чтение и игра',
+      text: 'Закрепите алфавит: прочитайте слова, найдите перевод и проверьте себя в викторине. Если что-то забылось, вернитесь к урокам с буквами — их можно проходить повторно в любое время.',
+    });
+    steps.push({
+      kind: 'words',
+      id: `${prefix}:words`,
+      title: 'Слова для чтения',
+      wordIds: [...ALPHABET_READING_WORDS],
+    });
+    steps.push({ kind: 'match', id: `${prefix}:match`, wordIds: ['chay', 'qave', 'sheker', 'dagh'] });
+    steps.push(makeGameStep(`${prefix}:game`, 'quiz', ['qush', 'deniz', 'alma', 'gol', 'balyq', 'jyldyz'].map(getWord)));
+    ['kitap', 'suv', 'masa', 'nar'].forEach((id, i) => {
+      if (i % 3 === 0) steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: id });
+      else if (i % 3 === 1) steps.push(makeChoice(getWord(id), WORDS, `${prefix}:choice:${i}`, true));
+      else steps.push(makeListen(getWord(id), WORDS, `${prefix}:listen:${i}`));
+    });
+    seededShuffle(ALPHABET_QUIZ, `${prefix}:quiz`)
+      .slice(0, 3)
+      .forEach((item, i) => steps.push({ kind: 'choice', id: `${prefix}:quiz:${i}`, item }));
   }
 
   return { id: prefix, moduleId: 'elifbe', lessonIndex: index, title: meta.title, subtitle: meta.subtitle, steps };
@@ -354,52 +541,51 @@ function buildElifbeLesson(index: number): LessonSpec {
 
 // ── Обычные модули ──────────────────────────────────────────────────────
 
+const GAME_ROTATION: LessonGameKind[] = ['flashcards', 'pairs', 'quiz', 'starfall'];
+
+function gradedTarget(moduleId: RegularModuleId, index: number): number {
+  const base = 6 + ((index * 2 + MODULE_MAP[moduleId].order + hashString(moduleId)) % 5);
+  if (index === 2) return Math.max(8, base);
+  if (index === 3 && (MODULE_DIALOGUE[moduleId] || MODULE_READING[moduleId])) return Math.max(8, base);
+  return base;
+}
+
+function wordIdsOfGraded(step: Step): string[] {
+  switch (step.kind) {
+    case 'flashcard':
+      return [step.wordId];
+    case 'choice':
+    case 'listen':
+      return step.wordId ? [step.wordId] : [];
+    case 'match':
+    case 'game':
+      return step.wordIds;
+    case 'builder':
+      return step.distractors;
+    default:
+      return [];
+  }
+}
+
 function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpec {
   const prefix = `${moduleId}:${index}`;
   const steps: Step[] = [];
   const words = wordsOfModule(moduleId);
-  // Один и тот же порядок слов во всех уроках модуля помогает распределить
-  // практику так, чтобы за четыре урока встретились все слова модуля.
   const order = seededShuffle(words, `${moduleId}:order`);
-  const n = order.length;
   const pool = words;
-  const meta = REGULAR_LESSONS[index];
+  const meta = lessonMeta(moduleId, index);
+  const target = gradedTarget(moduleId, index);
+  const focus = focusWords(order, moduleId, index);
+  const matchWords = focus.slice(0, 4);
+  const gameWords = focus.slice(4, 10);
+  const individualWords = focus.slice(10);
 
+  // Базовые шаги урока: слова, грамматика, диалог и чтение.
   if (index === 0) {
     steps.push({ kind: 'words', id: `${prefix}:words`, title: 'Слова урока', wordIds: words.map((w) => w.id) });
-    const cover = cycleTake(order, 0, Math.min(n, 18));
-    const cards = cover.slice(0, Math.min(8, cover.length));
-    const choices = cover.slice(cards.length, cards.length + 5);
-    const listens = cover.slice(cards.length + choices.length, cards.length + choices.length + 5);
-    cards.forEach((w, i) =>
-      steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: w.id }),
-    );
-    choices.forEach((w, i) =>
-      steps.push(makeChoice(w, pool, `${prefix}:choice:${i}`, i % 2 === 1)),
-    );
-    listens.forEach((w, i) =>
-      steps.push(makeListen(w, pool, `${prefix}:listen:${i}`)),
-    );
-  } else if (index === 1) {
-    cycleTake(order, 23, 4).forEach((w, i) =>
-      steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: w.id, reverse: i % 2 === 1 }),
-    );
-    cycleTake(order, 27, 4).forEach((w, i) => steps.push(makeListen(w, pool, `${prefix}:listen:${i}`)));
-    cycleTake(order, 31, 3).forEach((w, i) => steps.push(makeChoice(w, pool, `${prefix}:choice:${i}`, i % 2 === 0)));
-    seededShuffle(PHRASES[moduleId], `${prefix}:phrases`)
-      .slice(0, 3)
-      .forEach((phrase, i) =>
-        steps.push(makeBuilderStep(`${prefix}:builder:${i}`, phrase, pool, `${prefix}:builder:${i}`)),
-      );
-    steps.push({
-      kind: 'match',
-      id: `${prefix}:match`,
-      wordIds: cycleTake(order, 18, 5).map((w) => w.id),
-    });
-    cycleTake(order, 34, 3).forEach((w, i) =>
-      steps.push({ kind: 'flashcard', id: `${prefix}:cardend:${i}`, wordId: w.id }),
-    );
-  } else if (index === 2) {
+  }
+
+  if (index === 2) {
     const grammar = getGrammar(MODULE_MAP[moduleId].grammarIds[0]);
     grammar.sections.forEach((section, i) =>
       steps.push({
@@ -411,59 +597,157 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
         examples: section.examples,
       }),
     );
-    seededShuffle(MODULE_QUIZ[moduleId], `${prefix}:quiz`).forEach((item, i) =>
-      steps.push({ kind: 'choice', id: `${prefix}:quiz:${i}`, item }),
+  } else if (index === 4 && MODULE_MAP[moduleId].grammarIds[1]) {
+    const grammar = getGrammar(MODULE_MAP[moduleId].grammarIds[1]);
+    grammar.sections.forEach((section, i) =>
+      steps.push({
+        kind: 'info',
+        id: `${prefix}:info:second:${i}`,
+        title: section.heading ?? grammar.title,
+        text: section.text,
+        table: section.table,
+        examples: section.examples,
+      }),
     );
-    seededShuffle(PHRASES[moduleId], `${prefix}:phrases`)
-      .slice(0, 2)
-      .forEach((phrase, i) =>
-        steps.push(makeBuilderStep(`${prefix}:builder:${i}`, phrase, pool, `${prefix}:builder:${i}`)),
-      );
-    cycleTake(order, 4, 3).forEach((w, i) =>
-      steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: w.id }),
-    );
-    cycleTake(order, 11, 3).forEach((w, i) => steps.push(makeListen(w, pool, `${prefix}:listen:${i}`)));
-  } else {
+  }
+
+  const graded: Step[] = [];
+  const usedWordIds = new Set<string>();
+  const remember = (step: Step) => {
+    if (!isGradedStep(step)) return;
+    for (const id of wordIdsOfGraded(step)) usedWordIds.add(id);
+  };
+  const add = (step: GradedStep) => {
+    graded.push(step);
+    remember(step);
+  };
+
+  if (index === 3) {
     const dialogueId = MODULE_DIALOGUE[moduleId];
     const readingId = MODULE_READING[moduleId];
     if (dialogueId) {
       const dialogue = getDialogue(dialogueId);
       steps.push({ kind: 'dialogue', id: `${prefix}:dialogue`, dialogueId });
-      dialogue.quiz.forEach((item, i) => steps.push({ kind: 'choice', id: `${prefix}:dlgq:${i}`, item }));
+      dialogue.quiz.forEach((item, i) =>
+        add({ kind: 'choice', id: `${prefix}:dlgq:${i}`, item }),
+      );
     }
     if (readingId) {
       const reading = getReading(readingId);
       steps.push({ kind: 'reading', id: `${prefix}:reading`, readingId });
-      reading.questions.forEach((item, i) => steps.push({ kind: 'choice', id: `${prefix}:rdq:${i}`, item }));
-    }
-    if (dialogueId && readingId) {
-      cycleTake(order, 8, 3).forEach((w, i) => steps.push(makeListen(w, pool, `${prefix}:listen:${i}`)));
-      steps.push({ kind: 'match', id: `${prefix}:match`, wordIds: cycleTake(order, 12, 4).map((w) => w.id) });
-      cycleTake(order, 16, 3).forEach((w, i) =>
-        steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: w.id }),
-      );
-    } else if (!dialogueId && !readingId) {
-      seededShuffle(MODULE_QUIZ[moduleId], `${prefix}:quiz`)
-        .slice(0, 3)
-        .forEach((item, i) => steps.push({ kind: 'choice', id: `${prefix}:quiz:${i}`, item }));
-      seededShuffle(PHRASES[moduleId], `${prefix}:phrases`)
-        .slice(0, 2)
-        .forEach((phrase, i) =>
-          steps.push(makeBuilderStep(`${prefix}:builder:${i}`, phrase, pool, `${prefix}:builder:${i}`)),
-        );
-      cycleTake(order, 5, 4).forEach((w, i) => steps.push(makeListen(w, pool, `${prefix}:listen:${i}`)));
-      steps.push({ kind: 'match', id: `${prefix}:match`, wordIds: cycleTake(order, 9, 5).map((w) => w.id) });
-      cycleTake(order, 0, 3).forEach((w, i) =>
-        steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: w.id }),
-      );
-    } else {
-      steps.push({ kind: 'match', id: `${prefix}:match`, wordIds: cycleTake(order, 4, 5).map((w) => w.id) });
-      cycleTake(order, 0, 3).forEach((w, i) => steps.push(makeListen(w, pool, `${prefix}:listen:${i}`)));
-      cycleTake(order, 1, 2).forEach((w, i) =>
-        steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: w.id }),
+      reading.questions.forEach((item, i) =>
+        add({ kind: 'choice', id: `${prefix}:rdq:${i}`, item }),
       );
     }
   }
+
+  // В уроке грамматики вопросы модуля входят целиком (их пять).
+  const moduleQuiz = MODULE_QUIZ[moduleId];
+  if (index === 2) {
+    seededShuffle(moduleQuiz, `${prefix}:quiz`).forEach((item, i) =>
+      add({ kind: 'choice', id: `${prefix}:quiz:${i}`, item }),
+    );
+  }
+
+  // Пары слов из того же модуля.
+  if (matchWords.length >= 4) {
+    add({ kind: 'match', id: `${prefix}:match`, wordIds: uniqueByRu(matchWords, 4).map((w) => w.id) });
+  }
+
+  // Одна мини-игра со словами модуля; тип игры меняется от урока к уроку.
+  if (gameWords.length >= 4) {
+    const gameKind = GAME_ROTATION[(index + MODULE_MAP[moduleId].order) % GAME_ROTATION.length];
+    const gameStep = makeGameStep(`${prefix}:game`, gameKind, gameWords);
+    if (gameStep.wordIds.length >= 4) add(gameStep);
+  }
+
+  // Сборка фраз: в каждом уроке свои фразы, без восклицательных знаков.
+  const phrases = lessonPhrases(moduleId, index, 2);
+  let builderCursor = 0;
+  const nextBuilder = (): BuilderStep | null => {
+    if (builderCursor >= phrases.length) return null;
+    const phrase = phrases[builderCursor];
+    const step = makeBuilderStep(
+      `${prefix}:builder:${builderCursor}`,
+      phrase,
+      pool,
+      `${prefix}:builder:${builderCursor}`,
+      new Set(usedWordIds),
+    );
+    builderCursor += 1;
+    return step;
+  };
+
+  // Личные задания по новым словам урока: типы чередуются, слова не повторяются.
+  const individualPool = [...individualWords, ...focus, ...order];
+  let individualCursor = 0;
+  let individualCount = 0;
+  const nextIndividual = (): GradedStep | null => {
+    while (individualCursor < individualPool.length) {
+      const w = individualPool[individualCursor];
+      individualCursor += 1;
+      if (usedWordIds.has(w.id)) continue;
+      const i = individualCount;
+      individualCount += 1;
+      const kind = (index + i) % 3;
+      if (kind === 0) {
+        return {
+          kind: 'flashcard',
+          id: `${prefix}:card:${i}`,
+          wordId: w.id,
+          reverse: (index + i) % 2 === 1,
+        };
+      }
+      if (kind === 1) return makeChoice(w, pool, `${prefix}:choice:${i}`, i % 2 === 1);
+      return makeListen(w, pool, `${prefix}:listen:${i}`);
+    }
+    return null;
+  };
+
+  // Добираем вопросы модуля, если в уроке ещё есть место.
+  const fillerQuiz = seededShuffle(moduleQuiz, `${moduleId}:quiz:filler`);
+  const quizStart = (index * 2) % Math.max(1, fillerQuiz.length);
+  let quizCursor = 0;
+  const nextFillerQuiz = (): GradedStep | null => {
+    if (quizCursor >= fillerQuiz.length) return null;
+    const item = fillerQuiz[(quizStart + quizCursor) % fillerQuiz.length];
+    quizCursor += 1;
+    const step: ChoiceStep = { kind: 'choice', id: `${prefix}:quiz:filler:${quizCursor}`, item };
+    return step;
+  };
+
+  // Наполняем урок доtarget оцениваемых заданий: сначала сборка фраз,
+  // затем личные задания по словам, затем вопросы модуля.
+  const candidates: (() => GradedStep | null)[] = [
+    () => nextBuilder(),
+    () => nextBuilder(),
+    () => nextIndividual(),
+    () => nextIndividual(),
+    () => nextIndividual(),
+    () => nextIndividual(),
+  ];
+  let candidateIndex = 0;
+  while (graded.length < target) {
+    let next: GradedStep | null = null;
+    if (candidateIndex < candidates.length) {
+      next = candidates[candidateIndex]();
+      candidateIndex += 1;
+    } else {
+      next = nextFillerQuiz();
+    }
+    if (!next) break;
+    add(next);
+  }
+
+  // Если после наполнения остались вопросы модуля и место в уроке — добираем их.
+  while (graded.length < target) {
+    const next = nextFillerQuiz();
+    if (!next) break;
+    add(next);
+  }
+
+  // Перемешиваем оцениваемые шаги, чтобы порядок игр и заданий менялся.
+  steps.push(...seededShuffle(graded, `${prefix}:order`));
 
   return {
     id: prefix,
@@ -479,7 +763,8 @@ const cache = new Map<string, LessonSpec>();
 
 /** Сгенерировать урок модуля (детерминированно, с кэшированием). */
 export function generateLesson(moduleId: ModuleId, index: number): LessonSpec {
-  if (!Number.isInteger(index) || index < 0 || index >= LESSON_COUNT) {
+  const count = lessonCount(moduleId);
+  if (!Number.isInteger(index) || index < 0 || index >= count) {
     throw new RangeError(`Неверный номер урока: ${index}`);
   }
   const key = `${moduleId}:${index}`;
@@ -534,7 +819,7 @@ export function getNextLesson(
   completed: Record<string, true>,
 ): { moduleId: ModuleId; lessonIndex: number } | null {
   for (const mod of MODULES) {
-    for (let i = 0; i < LESSON_COUNT; i++) {
+    for (const i of pluralLessonIndexes(lessonCount(mod.id))) {
       if (!completed[lessonKey(mod.id, i)]) return { moduleId: mod.id, lessonIndex: i };
     }
   }
@@ -543,6 +828,8 @@ export function getNextLesson(
 
 export function completedInModule(completed: Record<string, true>, moduleId: ModuleId): number {
   let count = 0;
-  for (let i = 0; i < LESSON_COUNT; i++) if (completed[lessonKey(moduleId, i)]) count++;
+  for (const i of pluralLessonIndexes(lessonCount(moduleId))) {
+    if (completed[lessonKey(moduleId, i)]) count++;
+  }
   return count;
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MODULE_MAP } from '../data';
 import type { ModuleId } from '../data/types';
 import { Mascot } from '../components/Mascot';
+import { GameStepView } from '../components/gameSteps';
 import {
   BuilderView,
   ChoiceView,
@@ -22,6 +23,7 @@ import {
   generateLesson,
   generateReviewLesson,
   gradedSteps,
+  isGradedStep,
   type LessonSpec,
   type Step,
 } from '../lib/lessons';
@@ -45,13 +47,7 @@ interface FinishInfo {
 }
 
 function isGradedKind(step: Step): boolean {
-  return (
-    step.kind === 'flashcard' ||
-    step.kind === 'choice' ||
-    step.kind === 'listen' ||
-    step.kind === 'match' ||
-    step.kind === 'builder'
-  );
+  return isGradedStep(step);
 }
 
 function StepBody({ step, spec, onDone }: { step: Step; spec: LessonSpec; onDone: (p?: StepDonePayload) => void }) {
@@ -72,6 +68,8 @@ function StepBody({ step, spec, onDone }: { step: Step; spec: LessonSpec; onDone
       return <MatchView step={step} onDone={onDone} />;
     case 'builder':
       return <BuilderView step={step} onDone={onDone} />;
+    case 'game':
+      return <GameStepView step={step} onDone={onDone} />;
     case 'dialogue':
       return <DialogueView step={step} onDone={onDone} />;
     case 'reading':
@@ -94,6 +92,7 @@ export function LessonScreen(props: LessonProps) {
   const [confirmExit, setConfirmExit] = useState(false);
   const resultsRef = useRef<Record<string, boolean>>({});
   const answersRef = useRef<WordAnswer[]>([]);
+  const gamesRef = useRef<{ gameId: string; score: number }[]>([]);
   const topRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -106,13 +105,13 @@ export function LessonScreen(props: LessonProps) {
         <div className="empty-state">
           <Mascot mood="sleepy" size={150} />
           <h1>Сейчас нечего повторять</h1>
-          <p>Алгоритм повторения вернёт слова сюда, когда придёт время. А пока можно пройти новый урок или сыграть в игру.</p>
+          <p>Алгоритм повторения вернёт слова сюда, когда придёт время. А пока можно пройти новый урок или заглянуть в словарь.</p>
           <div className="empty-actions">
             <button type="button" className="btn btn-primary" onClick={() => navigate('/path')}>
-              К пути
+              К обучению
             </button>
-            <button type="button" className="btn btn-ghost" onClick={() => navigate('/games')}>
-              К играм
+            <button type="button" className="btn btn-ghost" onClick={() => navigate('/dictionary')}>
+              В словарь
             </button>
           </div>
         </div>
@@ -134,6 +133,9 @@ export function LessonScreen(props: LessonProps) {
     }
     if (payload?.answers && payload.answers.length > 0) {
       answersRef.current = [...answersRef.current, ...payload.answers];
+    }
+    if (payload?.game) {
+      gamesRef.current = [...gamesRef.current, payload.game];
     }
 
     if (stepIndex + 1 < steps.length) {
@@ -157,6 +159,7 @@ export function LessonScreen(props: LessonProps) {
         total,
         mistakes,
         answers: answersRef.current,
+        games: gamesRef.current,
       });
       setFinish({
         summary,
@@ -259,7 +262,7 @@ function ResultScreen({
           <div className="stat-value">
             {correct}/{total}
           </div>
-          <div className="stat-label">без ошибок</div>
+          <div className="stat-label">заданий без ошибок</div>
         </div>
         <div className="stat-box">
           <div className="stat-value">

@@ -9,6 +9,9 @@ export const DAILY_GOALS = [20, 40, 70] as const;
 export const DEFAULT_DAILY_GOAL = 40;
 export const MIN_VOICE_RATE = 0.6;
 export const MAX_VOICE_RATE = 1.2;
+export const DEFAULT_REMINDER_TIME = '19:00';
+/** Максимальный размер фотографии профиля (data URL), чтобы не переполнить localStorage. */
+export const MAX_AVATAR_LENGTH = 400_000;
 
 export interface DayRecord {
   xp: number;
@@ -25,9 +28,18 @@ export interface Progress {
   name: string;
   script: Script;
   theme: Theme;
+  /** Фотография профиля в виде data URL (хранится только на устройстве). */
+  avatar: string;
   sound: boolean;
   voiceRate: number;
   dailyGoalXp: number;
+  /** Локальные напоминания в браузере. */
+  notifications: boolean;
+  notifyTime: string;
+  notifyReview: boolean;
+  notifyGoal: boolean;
+  notifyStreak: boolean;
+  lastReminderDate: string | null;
   xp: number;
   streak: number;
   bestStreak: number;
@@ -59,6 +71,8 @@ export interface LessonResultInput {
   /** Количество заданий, в которых была хотя бы одна ошибка. */
   mistakes: number;
   answers: WordAnswer[];
+  /** Мини-игры, которые встретились в уроке (для рекордов и достижений). */
+  games?: { gameId: string; score: number }[];
 }
 
 export interface ReviewResultInput {
@@ -82,7 +96,24 @@ export interface ResultSummary {
   firstCompletion: boolean;
 }
 
-export type SettingsPatch = Partial<Pick<Progress, 'name' | 'script' | 'theme' | 'sound' | 'voiceRate' | 'dailyGoalXp'>>;
+export type SettingsPatch = Partial<
+  Pick<
+    Progress,
+    | 'name'
+    | 'script'
+    | 'theme'
+    | 'avatar'
+    | 'sound'
+    | 'voiceRate'
+    | 'dailyGoalXp'
+    | 'notifications'
+    | 'notifyTime'
+    | 'notifyReview'
+    | 'notifyGoal'
+    | 'notifyStreak'
+    | 'lastReminderDate'
+  >
+>;
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -96,9 +127,16 @@ export function defaultProgress(): Progress {
     name: '',
     script: 'lat',
     theme: 'light',
+    avatar: '',
     sound: true,
     voiceRate: 1,
     dailyGoalXp: DEFAULT_DAILY_GOAL,
+    notifications: false,
+    notifyTime: DEFAULT_REMINDER_TIME,
+    notifyReview: true,
+    notifyGoal: true,
+    notifyStreak: true,
+    lastReminderDate: null,
     xp: 0,
     streak: 0,
     bestStreak: 0,
@@ -134,6 +172,20 @@ function clampRate(rate: number): number {
   return Math.min(MAX_VOICE_RATE, Math.max(MIN_VOICE_RATE, Math.round(rate * 100) / 100));
 }
 
+function isAvatarValue(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.startsWith('data:image/') &&
+    value.length <= MAX_AVATAR_LENGTH
+  );
+}
+
+export function sanitizeReminderTime(value: unknown): string {
+  if (typeof value !== 'string') return DEFAULT_REMINDER_TIME;
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value.trim());
+  return match ? value.trim() : DEFAULT_REMINDER_TIME;
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 
@@ -157,9 +209,16 @@ export function loadProgress(
       name: typeof parsed.name === 'string' ? parsed.name.slice(0, 30) : '',
       script: parsed.script === 'cyr' ? 'cyr' : 'lat',
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
+      avatar: isAvatarValue(parsed.avatar) ? parsed.avatar : '',
       sound: parsed.sound !== false,
       voiceRate: clampRate(typeof parsed.voiceRate === 'number' ? parsed.voiceRate : 1),
       dailyGoalXp: typeof parsed.dailyGoalXp === 'number' && parsed.dailyGoalXp > 0 ? parsed.dailyGoalXp : DEFAULT_DAILY_GOAL,
+      notifications: parsed.notifications === true,
+      notifyTime: sanitizeReminderTime(parsed.notifyTime),
+      notifyReview: parsed.notifyReview !== false,
+      notifyGoal: parsed.notifyGoal !== false,
+      notifyStreak: parsed.notifyStreak !== false,
+      lastReminderDate: typeof parsed.lastReminderDate === 'string' ? parsed.lastReminderDate : null,
       xp: num(parsed.xp, 0),
       streak: num(parsed.streak, 0),
       bestStreak: num(parsed.bestStreak, 0),
@@ -331,10 +390,19 @@ export function updateSettings(prev: Progress, patch: SettingsPatch): Progress {
   if (patch.name !== undefined) state.name = patch.name.trim().slice(0, 30);
   if (patch.script !== undefined) state.script = patch.script === 'cyr' ? 'cyr' : 'lat';
   if (patch.theme !== undefined) state.theme = patch.theme === 'dark' ? 'dark' : 'light';
+  if (patch.avatar !== undefined) state.avatar = isAvatarValue(patch.avatar) ? patch.avatar : '';
   if (patch.sound !== undefined) state.sound = !!patch.sound;
   if (patch.voiceRate !== undefined) state.voiceRate = clampRate(patch.voiceRate);
   if (patch.dailyGoalXp !== undefined && patch.dailyGoalXp > 0) {
     state.dailyGoalXp = Math.round(patch.dailyGoalXp);
+  }
+  if (patch.notifications !== undefined) state.notifications = !!patch.notifications;
+  if (patch.notifyTime !== undefined) state.notifyTime = sanitizeReminderTime(patch.notifyTime);
+  if (patch.notifyReview !== undefined) state.notifyReview = !!patch.notifyReview;
+  if (patch.notifyGoal !== undefined) state.notifyGoal = !!patch.notifyGoal;
+  if (patch.notifyStreak !== undefined) state.notifyStreak = !!patch.notifyStreak;
+  if (patch.lastReminderDate !== undefined) {
+    state.lastReminderDate = typeof patch.lastReminderDate === 'string' ? patch.lastReminderDate : null;
   }
   return state;
 }
@@ -360,6 +428,14 @@ export function applyLessonResult(prev: Progress, input: LessonResultInput, now:
     state.completedLessons[key] = true;
     day.lessons += 1;
     if (input.mistakes === 0 && input.total > 0) state.perfectLessons += 1;
+  }
+
+  for (const game of input.games ?? []) {
+    if (!game.gameId) continue;
+    state.gamesPlayed += 1;
+    day.games += 1;
+    const score = Math.max(0, Math.round(game.score));
+    state.gameBest[game.gameId] = Math.max(state.gameBest[game.gameId] ?? 0, score);
   }
 
   const learned = applyAnswers(state, input.answers, today);
