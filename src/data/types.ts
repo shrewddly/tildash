@@ -18,7 +18,19 @@ export type ModuleId =
   | 'yol'
   | 'sheer'
   | 'kesp'
-  | 'mevsim';
+  | 'mevsim'
+  | 'oquv'
+  | 'hisler'
+  | 'kultura'
+  | 'tarih'
+  | 'cografiya'
+  | 'tehnologiya'
+  | 'restoran'
+  | 'sport'
+  | 'tatil'
+  | 'bag'
+  | 'maliye'
+  | 'dunya';
 
 export interface Bilingual {
   lat: string;

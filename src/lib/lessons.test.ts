@@ -19,16 +19,20 @@ import {
   LESSON_COUNTS,
   MAX_LESSON_COUNT,
   MIN_LESSON_COUNT,
+  builderTileCount,
   completedInModule,
+  gameRotation,
   generateLesson,
   generateReviewLesson,
   getNextLesson,
   gradedSteps,
   isGradedStep,
+  isSpellableWord,
   isTypingWord,
   lessonCount,
   lessonKey,
   lessonMeta,
+  moduleTier,
   totalLessonCount,
   type LessonSpec,
   type Step,
@@ -37,7 +41,7 @@ import {
 const letterIds = new Set(ALPHABET.map((l) => l.id));
 const dialogueIds = new Set(DIALOGUES.map((d) => d.id));
 const readingIds = new Set(READINGS.map((r) => r.id));
-const GAME_KINDS = ['flashcards', 'pairs', 'quiz', 'truefalse'];
+const GAME_KINDS = ['flashcards', 'pairs', 'quiz', 'truefalse', 'scramble', 'memory'];
 
 /** Все слова (id), которые оцениваются в шаге. */
 function gradedWordIds(step: Step): string[] {
@@ -47,12 +51,15 @@ function gradedWordIds(step: Step): string[] {
     case 'choice':
     case 'listen':
     case 'typing':
+    case 'spell':
       return step.wordId ? [step.wordId] : [];
     case 'match':
     case 'game':
       return step.wordIds;
     case 'builder':
       return step.distractors;
+    case 'translate':
+      return [];
     default:
       return [];
   }
@@ -115,6 +122,22 @@ function validateStep(step: Step, spec: LessonSpec) {
       expect(isTypingWord(word), `${where}: слово не подходит для письменного перевода`).toBe(true);
       break;
     }
+    case 'spell': {
+      const word = getWord(step.wordId);
+      expect(WORD_MAP[step.wordId], where).toBeTruthy();
+      expect(isSpellableWord(word), `${where}: слово не подходит для сборки из букв`).toBe(true);
+      break;
+    }
+    case 'translate': {
+      expect(step.phrase.lat.trim(), where).not.toBe('');
+      expect(step.phrase.cyr.trim(), where).not.toBe('');
+      expect(step.phrase.ru.trim(), where).not.toBe('');
+      expect(step.phrase.lat, `${where}: «!» в латинице`).not.toContain('!');
+      expect(step.phrase.cyr, `${where}: «!» в кириллице`).not.toContain('!');
+      expect(step.phrase.ru, `${where}: «!» в переводе`).not.toContain('!');
+      expect(step.phrase.lat.trim().split(/\s+/).length, `${where}: мало слов`).toBeGreaterThanOrEqual(2);
+      break;
+    }
     case 'match': {
       expect(step.wordIds.length, where).toBeGreaterThanOrEqual(3);
       expect(new Set(step.wordIds).size, `${where}: повтор слова`).toBe(step.wordIds.length);
@@ -143,9 +166,11 @@ function validateStep(step: Step, spec: LessonSpec) {
       expect(step.phrase.ru, `${where}: «!» в переводе`).not.toContain('!');
       const tokens = step.phrase.lat.trim().split(/\s+/).filter(Boolean);
       expect(tokens.length, `${where}: мало слов`).toBeGreaterThanOrEqual(2);
-      expect(tokens.length, `${where}: больше плиток, чем есть`).toBeLessThanOrEqual(BUILDER_TILES);
-      // Всего в наборе 5 плиток: слова фразы и лишние слова вместе.
-      expect(tokens.length + step.distractors.length, `${where}: число плиток`).toBe(BUILDER_TILES);
+      expect(tokens.length, `${where}: больше плиток, чем есть`).toBeLessThanOrEqual(step.tiles);
+      // Всего в наборе step.tiles плиток: слова фразы и лишние слова вместе.
+      expect(step.tiles, `${where}: число плиток по уровню`).toBeGreaterThanOrEqual(BUILDER_TILES);
+      expect(step.tiles, `${where}: число плиток по уровню`).toBeLessThanOrEqual(BUILDER_TILES + 2);
+      expect(tokens.length + step.distractors.length, `${where}: число плиток`).toBe(step.tiles);
       expect(new Set(step.distractors).size, `${where}: повторяются дистракторы`).toBe(step.distractors.length);
       const phraseForms = new Set(
         [...step.phrase.lat.split(/\s+/), ...step.phrase.cyr.split(/\s+/)].map((t) =>
@@ -222,7 +247,9 @@ describe('lessons: генерация уроков всех модулей', () 
         expect(graded.length, `${spec.id}: оцениваемых заданий`).toBeLessThanOrEqual(10);
         expect(graded).toEqual(spec.steps.filter(isGradedStep));
         for (const g of graded) {
-          expect(['flashcard', 'choice', 'listen', 'typing', 'match', 'builder', 'game']).toContain(g.kind);
+          expect(['flashcard', 'choice', 'listen', 'typing', 'spell', 'translate', 'match', 'builder', 'game']).toContain(
+            g.kind,
+          );
         }
 
         // Одна мини-игра на урок; игры не повторяются внутри урока.
@@ -236,7 +263,7 @@ describe('lessons: генерация уроков всех модулей', () 
     }
   });
 
-  it('в оцениваемых заданиях уроков встречаются все четыре мини-игры', () => {
+  it('в оцениваемых заданиях уроков встречаются все шесть мини-игр', () => {
     const seen = new Set<string>();
     for (const mod of MODULES) {
       for (let i = 0; i < lessonCount(mod.id); i++) {
@@ -254,6 +281,43 @@ describe('lessons: генерация уроков всех модулей', () 
         }
       }
       expect(kinds.size, `${mod.id}: разные мини-игры`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('сложность растёт по этапам: плитки, новые задания и игры', () => {
+    // Плитки для сборки: 5 → 6 → 7.
+    expect(builderTileCount('selam')).toBe(BUILDER_TILES);
+    expect(builderTileCount('kiyim')).toBe(BUILDER_TILES + 1);
+    expect(builderTileCount('oquv')).toBe(BUILDER_TILES + 2);
+    expect(moduleTier('selam')).toBe(1);
+    expect(moduleTier('kiyim')).toBe(2);
+    expect(moduleTier('oquv')).toBe(3);
+
+    // Набор игр расширяется: «Аралаш» со среднего этапа, «Хафиза» — на продвинутом.
+    expect(gameRotation('selam')).toEqual(['flashcards', 'pairs', 'quiz', 'truefalse']);
+    expect(gameRotation('kiyim')).toContain('scramble');
+    expect(gameRotation('kiyim')).not.toContain('memory');
+    expect(gameRotation('oquv')).toContain('memory');
+
+    for (const mod of MODULES) {
+      if (mod.id === 'elifbe') continue;
+      const tier = moduleTier(mod.id);
+      let hasSpell = false;
+      let hasTranslate = false;
+      for (let i = 0; i < lessonCount(mod.id); i++) {
+        const spec = generateLesson(mod.id, i);
+        for (const step of spec.steps) {
+          if (step.kind === 'builder') {
+            expect(step.tiles, `${spec.id}: плитки по уровню`).toBe(builderTileCount(mod.id));
+          }
+          if (step.kind === 'spell') hasSpell = true;
+          if (step.kind === 'translate') hasTranslate = true;
+        }
+      }
+      if (tier >= 2) expect(hasSpell, `${mod.id}: сборка слова из букв`).toBe(true);
+      else expect(hasSpell, `${mod.id}: без сборки из букв на первом этапе`).toBe(false);
+      if (tier === 3) expect(hasTranslate, `${mod.id}: письменный перевод фразы`).toBe(true);
+      else expect(hasTranslate, `${mod.id}: без перевода фразы до третьего этапа`).toBe(false);
     }
   });
 

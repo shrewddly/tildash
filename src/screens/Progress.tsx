@@ -13,6 +13,8 @@ const GAME_RECORDS: { id: string; title: string; emoji: string; suffix: string }
   { id: 'pairs', title: 'Паралар', emoji: '🧩', suffix: 'из 6 пар' },
   { id: 'quiz', title: 'Викторина', emoji: '🧠', suffix: 'из 6 ответов' },
   { id: 'truefalse', title: 'Догърумы?', emoji: '🎯', suffix: 'из 12 ответов' },
+  { id: 'scramble', title: 'Аралаш', emoji: '🔤', suffix: 'из 6 слов' },
+  { id: 'memory', title: 'Хафиза', emoji: '🧠', suffix: 'из 6 пар' },
 ];
 
 export function ProgressScreen() {

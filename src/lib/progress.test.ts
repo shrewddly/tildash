@@ -563,7 +563,7 @@ describe('progress: повторение и игры', () => {
   it('все достижения имеют уникальные id и согласованы с целями', () => {
     const ids = ACHIEVEMENTS.map((a) => a.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ACHIEVEMENTS).toHaveLength(23);
+    expect(ACHIEVEMENTS).toHaveLength(30);
     for (const a of ACHIEVEMENTS) {
       expect(a.target).toBeGreaterThan(0);
       expect(a.title.length).toBeGreaterThan(0);

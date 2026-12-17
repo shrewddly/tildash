@@ -22,6 +22,8 @@ import type {
   ListenStep,
   MatchStep,
   ReadingStep,
+  SpellStep,
+  TranslateStep,
   TypingStep,
   WordsStep,
 } from '../lib/lessons';
@@ -522,6 +524,190 @@ export function TypingView({ step, onDone }: { step: TypingStep; onDone: Done })
               onDone({ correct: checked === true, answers: [{ wordId: step.wordId, correct: checked === true }] })
             }
           />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+// ── Сборка слова из букв ────────────────────────────────────────────────
+
+interface LetterTile {
+  key: string;
+  ch: string;
+}
+
+export function SpellView({ step, onDone }: { step: SpellStep; onDone: Done }) {
+  const { state } = useStore();
+  const script = state.script;
+  const word = getWord(step.wordId);
+  const target = wordText(word, script);
+  const [seed] = useState(() => Math.random().toString(36).slice(2));
+  const tiles = useMemo<LetterTile[]>(
+    () =>
+      seededShuffle(
+        Array.from(target).map((ch, i) => ({ key: `l:${i}:${ch}`, ch })),
+        `${step.id}:${script}:${seed}`,
+      ),
+    [target, step.id, script, seed],
+  );
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [checked, setChecked] = useState<boolean | null>(null);
+  const answered = checked !== null;
+
+  const used = new Set(chosen);
+  const pick = (key: string) => {
+    if (answered || used.has(key)) return;
+    setChosen((prev) => [...prev, key]);
+  };
+  const check = () => {
+    if (answered || chosen.length !== tiles.length) return;
+    const assembled = chosen
+      .map((key) => tiles.find((t) => t.key === key)?.ch ?? '')
+      .join('');
+    setChecked(answersEqual(assembled, target));
+  };
+
+  return (
+    <div className="step-view">
+      <div className="step-heading step-center">
+        <div className="step-kicker">Соберите слово из букв</div>
+        <h2 className="step-title">{word.ru}</h2>
+      </div>
+      <div className="card spell-card">
+        <div className="spell-answer" aria-live="polite">
+          {chosen.length === 0 ? (
+            <span className="builder-placeholder">Нажимайте буквы по порядку…</span>
+          ) : (
+            chosen.map((key) => tiles.find((t) => t.key === key)?.ch ?? '').join('')
+          )}
+        </div>
+        <div className="spell-letters">
+          {tiles.map((tile) => (
+            <button
+              key={tile.key}
+              type="button"
+              className={`spell-tile ${used.has(tile.key) ? 'is-used' : ''}`}
+              onClick={() => pick(tile.key)}
+              disabled={used.has(tile.key) || answered}
+            >
+              {tile.ch}
+            </button>
+          ))}
+        </div>
+        {word.pron ? <div className="typing-pron">произносится «{word.pron}»</div> : null}
+      </div>
+      {!answered ? (
+        <div className="builder-actions">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => setChosen((prev) => prev.slice(0, -1))}
+            disabled={chosen.length === 0}
+          >
+            Стереть
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={check}
+            disabled={chosen.length !== tiles.length}
+          >
+            Проверить
+          </button>
+        </div>
+      ) : (
+        <>
+          <Feedback ok={checked === true}>
+            {checked ? (
+              <>
+                <strong>{target}</strong> — {word.ru}
+              </>
+            ) : (
+              <>
+                Правильно: <strong>{target}</strong> [{word.pron}] — {word.ru}
+              </>
+            )}
+          </Feedback>
+          <NextButton
+            onClick={() =>
+              onDone({ correct: checked === true, answers: [{ wordId: step.wordId, correct: checked === true }] })
+            }
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+// ── Письменный перевод фразы ────────────────────────────────────────────
+
+export function TranslateView({ step, onDone }: { step: TranslateStep; onDone: Done }) {
+  const { state } = useStore();
+  const script = state.script;
+  const phrase = step.phrase;
+  const target = script === 'lat' ? phrase.lat : phrase.cyr;
+  const [value, setValue] = useState('');
+  const [checked, setChecked] = useState<boolean | null>(null);
+  const answered = checked !== null;
+
+  const check = () => {
+    if (answered || !value.trim()) return;
+    const ok =
+      answersEqual(value, phrase.lat) ||
+      answersEqual(value, phrase.cyr) ||
+      answersEqual(value, target);
+    setChecked(ok);
+  };
+
+  return (
+    <div className="step-view">
+      <div className="step-heading step-center">
+        <div className="step-kicker">Письменный перевод фразы</div>
+        <h2 className="step-title">Напишите предложение по-крымскотатарски</h2>
+      </div>
+      <div className="card typing-card">
+        <div className="typing-word">{phrase.ru}</div>
+        {phrase.pron ? <div className="typing-pron">произносится «{phrase.pron}»</div> : null}
+      </div>
+      <form
+        className="typing-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          check();
+        }}
+      >
+        <input
+          type="text"
+          className="text-input typing-input"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="Ваш перевод…"
+          aria-label="Перевод на крымскотатарский"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          disabled={answered}
+          maxLength={120}
+        />
+        {!answered ? (
+          <div className="typing-actions">
+            <button type="submit" className="btn btn-primary btn-block" disabled={!value.trim()}>
+              Проверить
+            </button>
+            <button type="button" className="btn btn-ghost btn-block" onClick={() => setChecked(false)}>
+              Не помню
+            </button>
+          </div>
+        ) : null}
+      </form>
+      {answered ? (
+        <>
+          <Feedback ok={checked === true}>
+            <strong>{target}</strong>
+            {phrase.pron ? <span className="builder-pron"> [{phrase.pron}]</span> : null} — {phrase.ru}
+          </Feedback>
+          <NextButton onClick={() => onDone({ correct: checked === true, answers: [] })} />
         </>
       ) : null}
     </div>

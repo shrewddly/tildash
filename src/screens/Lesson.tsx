@@ -13,6 +13,8 @@ import {
   ListenView,
   MatchView,
   ReadingView,
+  SpellView,
+  TranslateView,
   TypingView,
   WordsView,
   type StepDonePayload,
@@ -72,6 +74,10 @@ function StepBody({ step, spec, onDone }: { step: Step; spec: LessonSpec; onDone
       return <ListenView step={step} onDone={onDone} />;
     case 'typing':
       return <TypingView step={step} onDone={onDone} />;
+    case 'spell':
+      return <SpellView step={step} onDone={onDone} />;
+    case 'translate':
+      return <TranslateView step={step} onDone={onDone} />;
     case 'match':
       return <MatchView step={step} onDone={onDone} />;
     case 'builder':

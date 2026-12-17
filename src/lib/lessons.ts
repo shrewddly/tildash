@@ -76,8 +76,22 @@ export interface BuilderStep {
   phrase: Phrase;
   /** Лишние слова-дистракторы (id слов), которые не входят в предложение. */
   distractors: string[];
+  /** Всего плиток в наборе: слова фразы и дистракторы вместе (5–7 по уровню). */
+  tiles: number;
 }
-export type LessonGameKind = 'flashcards' | 'pairs' | 'quiz' | 'truefalse';
+/** Соберите слово из перемешанных букв: показан перевод по-русски. */
+export interface SpellStep {
+  kind: 'spell';
+  id: string;
+  wordId: string;
+}
+/** Письменный перевод фразы с русского на крымскотатарский. */
+export interface TranslateStep {
+  kind: 'translate';
+  id: string;
+  phrase: Phrase;
+}
+export type LessonGameKind = 'flashcards' | 'pairs' | 'quiz' | 'truefalse' | 'scramble' | 'memory';
 /** Мини-игра внутри урока: слова берутся из текущего модуля. */
 export interface GameStep {
   kind: 'game';
@@ -104,6 +118,8 @@ export type Step =
   | ChoiceStep
   | ListenStep
   | TypingStep
+  | SpellStep
+  | TranslateStep
   | MatchStep
   | BuilderStep
   | GameStep
@@ -115,6 +131,8 @@ export type GradedStep =
   | ChoiceStep
   | ListenStep
   | TypingStep
+  | SpellStep
+  | TranslateStep
   | MatchStep
   | BuilderStep
   | GameStep;
@@ -125,6 +143,8 @@ export function isGradedStep(step: Step): step is GradedStep {
     step.kind === 'choice' ||
     step.kind === 'listen' ||
     step.kind === 'typing' ||
+    step.kind === 'spell' ||
+    step.kind === 'translate' ||
     step.kind === 'match' ||
     step.kind === 'builder' ||
     step.kind === 'game'
@@ -162,6 +182,18 @@ export const LESSON_COUNTS: Record<ModuleId, number> = {
   sheer: 9,
   kesp: 9,
   mevsim: 8,
+  oquv: 9,
+  hisler: 8,
+  kultura: 8,
+  tarih: 9,
+  cografiya: 8,
+  tehnologiya: 8,
+  restoran: 9,
+  sport: 8,
+  tatil: 9,
+  bag: 7,
+  maliye: 8,
+  dunya: 9,
 };
 
 export const MIN_LESSON_COUNT = 6;
@@ -322,8 +354,26 @@ function pickBuilderDistractors(
   return chosen;
 }
 
-/** Всего в наборе для сборки — 5 плиток: слова предложения и лишние слова вместе. */
+/** Базовое число плиток в наборе для сборки (5): слова предложения и лишние слова вместе. */
 export const BUILDER_TILES = 5;
+
+/** Уровень сложности модуля: 1 — начало курса, 2 — середина, 3 — продвинутый этап. */
+export function moduleTier(moduleId: RegularModuleId): 1 | 2 | 3 {
+  const order = MODULE_MAP[moduleId].order;
+  if (order <= 8) return 1;
+  if (order <= 16) return 2;
+  return 3;
+}
+
+/** Число плиток для сборки растёт вместе с уровнем: 5, 6 или 7. */
+export function builderTileCount(moduleId: RegularModuleId): number {
+  return BUILDER_TILES + moduleTier(moduleId) - 1;
+}
+
+/** Слово из одних букв, которое можно собрать из перемешанных букв. */
+export function isSpellableWord(word: Word): boolean {
+  return /^[A-Za-zÇĞİÖŞÜÂçğıöşüâ]+$/.test(word.lat) && word.lat.length >= 3 && word.lat.length <= 12;
+}
 
 function makeBuilderStep(
   id: string,
@@ -331,20 +381,23 @@ function makeBuilderStep(
   pool: readonly Word[],
   seed: string,
   excludedIds: ReadonlySet<string> = new Set(),
+  tiles: number = BUILDER_TILES,
 ): BuilderStep {
   const clean = cleanPhrase(phrase);
   const tokens = tokenizePhrase(clean.lat);
-  const extra = Math.max(0, BUILDER_TILES - tokens.length);
+  const extra = Math.max(0, tiles - tokens.length);
   return {
     kind: 'builder',
     id,
     phrase: clean,
     distractors: extra > 0 ? pickBuilderDistractors(clean, pool, `${seed}:distractors`, extra, excludedIds) : [],
+    tiles,
   };
 }
 
-function makeGameStep(id: string, game: LessonGameKind, words: readonly Word[]): GameStep {
-  return { kind: 'game', id, game, wordIds: uniqueByRu(words, 6).map((w) => w.id) };
+function makeGameStep(id: string, game: LessonGameKind, words: readonly Word[], count = 6): GameStep {
+  const pool = game === 'scramble' ? words.filter(isSpellableWord) : words;
+  return { kind: 'game', id, game, wordIds: uniqueByRu(pool, count).map((w) => w.id) };
 }
 
 function uniqueByRu(words: readonly Word[], count: number): Word[] {
@@ -379,9 +432,14 @@ function focusWords(order: readonly Word[], moduleId: RegularModuleId, index: nu
 }
 
 /** Фразы для сборки: в каждом уроке свой набор без повторов внутри урока. */
-function lessonPhrases(moduleId: RegularModuleId, index: number, count: number): Phrase[] {
+function lessonPhrases(
+  moduleId: RegularModuleId,
+  index: number,
+  count: number,
+  maxTokens: number = BUILDER_TILES,
+): Phrase[] {
   const pool = seededShuffle(PHRASES[moduleId], `${moduleId}:phrases`).filter(
-    (p) => tokenizePhrase(stripExclamation(p.lat)).length <= BUILDER_TILES,
+    (p) => tokenizePhrase(stripExclamation(p.lat)).length <= maxTokens,
   );
   const out: Phrase[] = [];
   for (let k = 0; k < pool.length && out.length < count; k++) {
@@ -565,9 +623,20 @@ function buildElifbeLesson(index: number): LessonSpec {
 // ── Обычные модули ──────────────────────────────────────────────────────
 
 const GAME_ROTATION: LessonGameKind[] = ['flashcards', 'pairs', 'quiz', 'truefalse'];
+const GAME_ROTATION_TIER2: LessonGameKind[] = [...GAME_ROTATION, 'scramble'];
+const GAME_ROTATION_TIER3: LessonGameKind[] = [...GAME_ROTATION_TIER2, 'memory'];
+
+/** Набор мини-игр растёт по мере продвижения: новые игры появляются на поздних этапах. */
+export function gameRotation(moduleId: RegularModuleId): LessonGameKind[] {
+  const tier = moduleTier(moduleId);
+  if (tier === 1) return GAME_ROTATION;
+  if (tier === 2) return GAME_ROTATION_TIER2;
+  return GAME_ROTATION_TIER3;
+}
 
 function gradedTarget(moduleId: RegularModuleId, index: number): number {
-  const base = 6 + ((index * 2 + MODULE_MAP[moduleId].order + hashString(moduleId)) % 5);
+  const tier = moduleTier(moduleId);
+  const base = 6 + (tier - 1) + ((index * 2 + MODULE_MAP[moduleId].order + hashString(moduleId)) % 3);
   if (index === 2) return Math.max(9, base);
   if (index === 3 && (MODULE_DIALOGUE[moduleId] || MODULE_READING[moduleId])) return Math.max(8, base);
   return base;
@@ -580,6 +649,7 @@ function wordIdsOfGraded(step: Step): string[] {
     case 'choice':
     case 'listen':
     case 'typing':
+    case 'spell':
       return step.wordId ? [step.wordId] : [];
     case 'match':
     case 'game':
@@ -599,6 +669,9 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
   const pool = words;
   const meta = lessonMeta(moduleId, index);
   const target = gradedTarget(moduleId, index);
+  const tier = moduleTier(moduleId);
+  const gameCount = 4 + (tier - 1);
+  const tiles = builderTileCount(moduleId);
   const focus = focusWords(order, moduleId, index);
   const matchWords = focus.slice(0, 4);
   const gameWords = focus.slice(4, 10);
@@ -678,10 +751,19 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
     add({ kind: 'match', id: `${prefix}:match`, wordIds: uniqueByRu(matchWords, 4).map((w) => w.id) });
   }
 
-  // Одна мини-игра со словами модуля; тип игры меняется от урока к уроку.
+  // Одна мини-игра со словами модуля; тип игры меняется от урока к уроку,
+  // а на поздних этапах добавляются «Аралаш» и «Хафиза».
   if (gameWords.length >= 4) {
-    const gameKind = GAME_ROTATION[(index + MODULE_MAP[moduleId].order) % GAME_ROTATION.length];
-    const gameStep = makeGameStep(`${prefix}:game`, gameKind, gameWords);
+    const rotation = gameRotation(moduleId);
+    let gameKind = rotation[(index + MODULE_MAP[moduleId].order) % rotation.length];
+    let gameStep = makeGameStep(`${prefix}:game`, gameKind, gameWords, gameCount);
+    if (gameKind === 'scramble' && gameStep.wordIds.length < 4) {
+      gameStep = makeGameStep(`${prefix}:game`, 'scramble', [...gameWords, ...order], gameCount);
+    }
+    if (gameKind === 'scramble' && gameStep.wordIds.length < 4) {
+      gameKind = 'quiz';
+      gameStep = makeGameStep(`${prefix}:game`, gameKind, gameWords, gameCount);
+    }
     if (gameStep.wordIds.length >= 4) add(gameStep);
   }
 
@@ -695,22 +777,37 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
     add({ kind: 'typing', id: `${prefix}:typing`, wordId: typingWord.id });
   }
 
+  // Начиная со среднего этапа — сборка слова из букв.
+  if (tier >= 2 && graded.length < 10) {
+    const spellWord = [...individualWords, ...focus, ...order].find(
+      (w) => !usedWordIds.has(w.id) && isSpellableWord(w),
+    );
+    if (spellWord) add({ kind: 'spell', id: `${prefix}:spell`, wordId: spellWord.id });
+  }
+
   // Сборка фраз: в каждом уроке свои фразы, без восклицательных знаков.
-  const phrases = lessonPhrases(moduleId, index, 2);
+  // На продвинутом этапе третья фраза идёт в письменный перевод.
+  const phrases = lessonPhrases(moduleId, index, 3, tiles);
+  const builderPhrases = phrases.slice(0, 2);
   let builderCursor = 0;
   const nextBuilder = (): BuilderStep | null => {
-    if (builderCursor >= phrases.length) return null;
-    const phrase = phrases[builderCursor];
+    if (builderCursor >= builderPhrases.length) return null;
+    const phrase = builderPhrases[builderCursor];
     const step = makeBuilderStep(
       `${prefix}:builder:${builderCursor}`,
       phrase,
       pool,
       `${prefix}:builder:${builderCursor}`,
       new Set(usedWordIds),
+      tiles,
     );
     builderCursor += 1;
     return step;
   };
+
+  if (tier === 3 && phrases.length >= 3 && graded.length < 10) {
+    add({ kind: 'translate', id: `${prefix}:translate`, phrase: cleanPhrase(phrases[2]) });
+  }
 
   // Личные задания по новым словам урока: типы чередуются, слова не повторяются.
   const individualPool = [...individualWords, ...focus, ...order];
@@ -723,8 +820,8 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
       if (usedWordIds.has(w.id)) continue;
       const i = individualCount;
       individualCount += 1;
-      // Типы чередуются: карточка, выбор, аудирование и письменный перевод.
-      const kind = (index + i) % 4;
+      // Типы чередуются: карточка, выбор, аудирование, сборка слова и письменный перевод.
+      const kind = (index + i) % (tier >= 2 ? 5 : 4);
       if (kind === 0) {
         return {
           kind: 'flashcard',
@@ -735,6 +832,9 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
       }
       if (kind === 1) return makeChoice(w, pool, `${prefix}:choice:${i}`, i % 2 === 1);
       if (kind === 2) return makeListen(w, pool, `${prefix}:listen:${i}`);
+      if (tier >= 2 && kind === 3 && isSpellableWord(w)) {
+        return { kind: 'spell', id: `${prefix}:spell:${i}`, wordId: w.id };
+      }
       if (!typingUsed && isTypingWord(w)) {
         typingUsed = true;
         return { kind: 'typing', id: `${prefix}:typing:${i}`, wordId: w.id };

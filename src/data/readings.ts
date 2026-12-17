@@ -1,4 +1,5 @@
 import type { Bilingual, Reading } from './types';
+import { EXTRA_READINGS } from './extra-readings';
 
 const ru = (text: string): Bilingual => ({ lat: text, cyr: text });
 
@@ -751,4 +752,5 @@ export const READINGS: Reading[] = [
       },
     ],
   },
+  ...EXTRA_READINGS,
 ];

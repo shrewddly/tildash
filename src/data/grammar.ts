@@ -1,4 +1,5 @@
 import type { GrammarExample, GrammarTopic } from './types';
+import { EXTRA_GRAMMAR } from './extra-grammar';
 
 const ex = (lat: string, cyr: string, ru: string, pron?: string): GrammarExample => ({ lat, cyr, ru, pron });
 
@@ -533,6 +534,7 @@ export const GRAMMAR: GrammarTopic[] = [
       },
     ],
   },
+  ...EXTRA_GRAMMAR,
 ];
 
 export const GRAMMAR_MAP: Record<string, GrammarTopic> = Object.fromEntries(GRAMMAR.map((t) => [t.id, t]));

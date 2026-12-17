@@ -1,4 +1,5 @@
 import type { Bilingual, ChoiceItem, ModuleId, ModuleInfo, Phrase } from './types';
+import { EXTRA_MODULES, EXTRA_MODULE_QUIZ, EXTRA_PHRASES } from './extra-course';
 
 const p = (lat: string, cyr: string, ru: string, pron?: string): Phrase => ({ lat, cyr, ru, pron });
 const opt = (lat: string, cyr: string): Bilingual => ({ lat, cyr });
@@ -197,6 +198,7 @@ export const MODULES: ModuleInfo[] = [
     analogy: '«Мевсим» — время года, сезон (от арабского «мавсим»).',
     grammarIds: ['questions', 'word-order'],
   },
+  ...EXTRA_MODULES,
 ];
 
 export const MODULE_MAP: Record<ModuleId, ModuleInfo> = Object.fromEntries(
@@ -219,6 +221,18 @@ export const REGULAR_MODULE_IDS: Exclude<ModuleId, 'elifbe'>[] = [
   'sheer',
   'kesp',
   'mevsim',
+  'oquv',
+  'hisler',
+  'kultura',
+  'tarih',
+  'cografiya',
+  'tehnologiya',
+  'restoran',
+  'sport',
+  'tatil',
+  'bag',
+  'maliye',
+  'dunya',
 ];
 
 /** Фразы для сборки предложений из плиток. */
@@ -344,6 +358,7 @@ export const PHRASES: Record<Exclude<ModuleId, 'elifbe'>, Phrase[]> = {
     p('Hava suvuq.', 'Ава сувукъ.', 'Погода холодная.', 'ава сувукъ'),
     p('Yayla pek güzel.', 'Яйла пек гузель.', 'Яйла очень красивая.', 'яйла пек гузель'),
   ],
+  ...EXTRA_PHRASES,
 };
 
 /** Вопросы по грамматике и лексике модуля (для урока грамматики). */
@@ -904,6 +919,7 @@ export const MODULE_QUIZ: Record<Exclude<ModuleId, 'elifbe'>, ChoiceItem[]> = {
       explain: 'Yayla — летние горные пастбища Крыма, горное плато.',
     },
   ],
+  ...EXTRA_MODULE_QUIZ,
 };
 
 /** Диалоги и тексты, привязанные к модулям. */
@@ -919,9 +935,17 @@ export const MODULE_DIALOGUE: Partial<Record<ModuleId, string>> = {
   sheer: 'dlg-sheher',
   kesp: 'dlg-kesp',
   mevsim: 'dlg-hava',
+  oquv: 'dlg-oquv',
+  restoran: 'dlg-restoran',
+  tatil: 'dlg-tatil',
+  sport: 'dlg-sport',
 };
 
 export const MODULE_READING: Partial<Record<ModuleId, string>> = {
+  oquv: 'rd-oquv',
+  kultura: 'rd-kultura',
+  cografiya: 'rd-cografiya',
+  dunya: 'rd-dunya',
   selam: 'rd-sabah',
   qoranta: 'rd-qorantam',
   ash: 'rd-qave',

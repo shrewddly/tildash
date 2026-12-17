@@ -1,4 +1,5 @@
 import type { Bilingual, Dialogue } from './types';
+import { EXTRA_DIALOGUES } from './extra-dialogues';
 
 const ru = (text: string): Bilingual => ({ lat: text, cyr: text });
 
@@ -422,4 +423,5 @@ export const DIALOGUES: Dialogue[] = [
       },
     ],
   },
+  ...EXTRA_DIALOGUES,
 ];

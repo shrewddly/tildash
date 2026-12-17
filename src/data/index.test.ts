@@ -89,8 +89,8 @@ describe('данные: алфавит', () => {
 });
 
 describe('данные: словарь', () => {
-  it('в словаре 340 слов, все id уникальны', () => {
-    expect(WORDS).toHaveLength(340);
+  it('в словаре 532 слова, все id уникальны', () => {
+    expect(WORDS).toHaveLength(532);
     expect(WORDS.some((w) => w.id === 'peki' || w.id === 'vertolyot')).toBe(false);
     expect(WORDS.some((w) => /пеки|вертолёт|вертолет/i.test(`${w.ru} ${w.cyr} ${w.lat}`))).toBe(false);
     const ids = WORDS.map((w) => w.id);
@@ -153,12 +153,12 @@ describe('данные: словарь', () => {
 });
 
 describe('данные: модули и курс', () => {
-  it('16 модулей с уникальными id и порядком 1..16', () => {
-    expect(MODULES).toHaveLength(16);
-    expect(new Set(MODULES.map((m) => m.id)).size).toBe(16);
-    expect(MODULES.map((m) => m.order)).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
+  it('28 модулей с уникальными id и порядком 1..28', () => {
+    expect(MODULES).toHaveLength(28);
+    expect(new Set(MODULES.map((m) => m.id)).size).toBe(28);
+    expect(MODULES.map((m) => m.order)).toEqual(Array.from({ length: 28 }, (_, i) => i + 1));
     expect(MODULES[0].id).toBe('elifbe');
-    expect(REGULAR_MODULE_IDS).toHaveLength(15);
+    expect(REGULAR_MODULE_IDS).toHaveLength(27);
     expect(REGULAR_MODULE_IDS).not.toContain('elifbe');
     for (const m of REGULAR_MODULE_IDS) expect(MODULE_MAP[m]).toBeTruthy();
   });
@@ -216,9 +216,9 @@ describe('данные: модули и курс', () => {
 });
 
 describe('данные: грамматика', () => {
-  it('14 тем с уникальными id, у каждой есть разделы и резюме', () => {
-    expect(GRAMMAR).toHaveLength(14);
-    expect(new Set(GRAMMAR.map((g) => g.id)).size).toBe(14);
+  it('20 тем с уникальными id, у каждой есть разделы и резюме', () => {
+    expect(GRAMMAR).toHaveLength(20);
+    expect(new Set(GRAMMAR.map((g) => g.id)).size).toBe(20);
     for (const topic of GRAMMAR) {
       expect(GRAMMAR_MAP[topic.id]).toBe(topic);
       expect(topic.title.trim(), topic.id).not.toBe('');
@@ -249,9 +249,9 @@ describe('данные: грамматика', () => {
 });
 
 describe('данные: диалоги и тексты', () => {
-  it('11 диалогов с репликами и вопросами', () => {
-    expect(DIALOGUES).toHaveLength(11);
-    expect(new Set(DIALOGUES.map((d) => d.id)).size).toBe(11);
+  it('15 диалогов с репликами и вопросами', () => {
+    expect(DIALOGUES).toHaveLength(15);
+    expect(new Set(DIALOGUES.map((d) => d.id)).size).toBe(15);
     for (const d of DIALOGUES) {
       expect(d.title.trim(), d.id).not.toBe('');
       expect(d.titleCrh.trim(), d.id).not.toBe('');
@@ -271,9 +271,9 @@ describe('данные: диалоги и тексты', () => {
     expect(() => getDialogue('нет')).toThrow();
   });
 
-  it('11 текстов для чтения с абзацами, глоссарием и вопросами', () => {
-    expect(READINGS).toHaveLength(11);
-    expect(new Set(READINGS.map((r) => r.id)).size).toBe(11);
+  it('15 текстов для чтения с абзацами, глоссарием и вопросами', () => {
+    expect(READINGS).toHaveLength(15);
+    expect(new Set(READINGS.map((r) => r.id)).size).toBe(15);
     for (const r of READINGS) {
       expect(r.title.trim(), r.id).not.toBe('');
       expect(r.titleRu.trim(), r.id).not.toBe('');
@@ -332,8 +332,8 @@ describe('данные: правовые документы', () => {
 });
 
 describe('данные: достижения', () => {
-  it('23 достижения, map согласован', () => {
-    expect(ACHIEVEMENTS).toHaveLength(23);
+  it('30 достижений, map согласован', () => {
+    expect(ACHIEVEMENTS).toHaveLength(30);
     for (const a of ACHIEVEMENTS) {
       expect(ACHIEVEMENT_MAP[a.id]).toBe(a);
       expect(a.emoji.trim(), a.id).not.toBe('');

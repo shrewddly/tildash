@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { WORDS, getWord, wordText, type Script, type Word } from '../data';
+import { answersEqual } from '../lib/answer';
 import type { WordAnswer } from '../lib/progress';
 import { seededShuffle, shuffle } from '../lib/random';
 import { buildTrueFalseStatements } from '../lib/truefalse';
@@ -582,6 +583,236 @@ export function LessonTrueFalseGame({ step, onDone }: { step: GameStep; onDone: 
   );
 }
 
+// ── «Аралаш» в уроке: собери слово из перемешанных букв ────────────────
+
+export function LessonScrambleGame({ step, onDone }: { step: GameStep; onDone: Done }) {
+  const { state } = useStore();
+  const script = state.script;
+  const words = useMemo(() => step.wordIds.map(getWord).filter(Boolean), [step.wordIds]);
+  const [index, setIndex] = useState(0);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [checked, setChecked] = useState<boolean | null>(null);
+  const [results, setResults] = useState<WordAnswer[]>([]);
+  const [seed, setSeed] = useState(() => Math.random().toString(36).slice(2));
+  const word = words[index];
+  const target = word ? wordText(word, script) : '';
+  const tiles = useMemo(() => {
+    if (!word) return [];
+    return seededShuffle(
+      Array.from(target).map((ch, i) => ({ key: `${word.id}:${i}:${ch}`, ch })),
+      `${step.id}:${word.id}:${seed}`,
+    );
+  }, [word, target, seed, step.id]);
+
+  if (!word) {
+    const known = results.filter((r) => r.correct).length;
+    const ok = known === words.length && words.length > 0;
+    return (
+      <GameStepFinish
+        ok={ok}
+        title={ok ? 'Все слова собраны без ошибок!' : `Собрано верно: ${known} из ${words.length}`}
+        onNext={() => onDone({ correct: ok, answers: results, game: { gameId: 'scramble', score: known } })}
+      >
+        Мини-игра «Аралаш» тренирует правописание слов этого модуля.
+      </GameStepFinish>
+    );
+  }
+
+  const used = new Set(chosen);
+  const tap = (key: string) => {
+    if (checked !== null || used.has(key)) return;
+    const next = [...chosen, key];
+    setChosen(next);
+    if (next.length === tiles.length) {
+      const assembled = next.map((k) => tiles.find((t) => t.key === k)?.ch ?? '').join('');
+      const ok = answersEqual(assembled, target);
+      setChecked(ok);
+      setResults((prev) => [...prev, { wordId: word.id, correct: ok }]);
+    }
+  };
+
+  return (
+    <div className="step-view">
+      <GameProgress label="Мини-игра · Аралаш" current={index + (checked !== null ? 1 : 0)} total={words.length} />
+      <div className="step-heading step-center">
+        <div className="step-kicker">Соберите слово из букв</div>
+        <h2 className="step-title">{word.ru}</h2>
+      </div>
+      <div className="card spell-card">
+        <div className="spell-answer" aria-live="polite">
+          {chosen.length === 0 ? (
+            <span className="builder-placeholder">Нажимайте буквы по порядку…</span>
+          ) : (
+            chosen.map((key) => tiles.find((t) => t.key === key)?.ch ?? '').join('')
+          )}
+        </div>
+        <div className="spell-letters">
+          {tiles.map((tile) => (
+            <button
+              key={tile.key}
+              type="button"
+              className={`spell-tile ${used.has(tile.key) ? 'is-used' : ''}`}
+              onClick={() => tap(tile.key)}
+              disabled={used.has(tile.key) || checked !== null}
+            >
+              {tile.ch}
+            </button>
+          ))}
+        </div>
+        <AudioButton text={word.pron} size="sm" />
+      </div>
+      {checked !== null ? (
+        <>
+          <div className={`feedback ${checked ? 'feedback-ok' : 'feedback-no'}`} role="status">
+            <div className="feedback-title">
+              {checked ? <IconCheck size={18} /> : <IconX size={18} />}
+              {checked ? 'Верно!' : 'Не совсем'}
+            </div>
+            <div className="feedback-text">
+              <strong>{target}</strong> [{word.pron}] — {word.ru}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-block"
+            onClick={() => {
+              setIndex((i) => i + 1);
+              setChosen([]);
+              setChecked(null);
+              setSeed(Math.random().toString(36).slice(2));
+            }}
+          >
+            {index + 1 < words.length ? 'Следующее слово' : 'Показать результат'}
+          </button>
+        </>
+      ) : (
+        <div className="builder-actions">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => setChosen((prev) => prev.slice(0, -1))}
+            disabled={chosen.length === 0}
+          >
+            Стереть
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── «Хафиза» в уроке: найди пары среди закрытых карточек ────────────────
+
+export function LessonMemoryGame({ step, onDone }: { step: GameStep; onDone: Done }) {
+  const { state } = useStore();
+  const script = state.script;
+  const words = useMemo(() => step.wordIds.map(getWord).filter(Boolean), [step.wordIds]);
+  const [seed] = useState(() => Math.random().toString(36).slice(2));
+  const cards = useMemo<PairCard[]>(() => {
+    const list: PairCard[] = [];
+    for (const w of words) {
+      list.push({ key: `${w.id}:crh:${seed}`, pairId: w.id, label: wordText(w, script) });
+      list.push({ key: `${w.id}:ru:${seed}`, pairId: w.id, label: w.ru });
+    }
+    return seededShuffle(list, `${step.id}:${seed}`);
+  }, [words, script, seed, step.id]);
+  const [open, setOpen] = useState<string[]>([]);
+  const [matched, setMatched] = useState<string[]>([]);
+  const [mistakes, setMistakes] = useState(0);
+  const [resolving, setResolving] = useState(false);
+  const [answers, setAnswers] = useState<WordAnswer[]>([]);
+  const errorRef = useRef<Record<string, boolean>>({});
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
+  const tap = (card: PairCard) => {
+    if (resolving || matched.includes(card.pairId) || open.includes(card.key)) return;
+    const next = [...open, card.key];
+    if (next.length === 1) {
+      setOpen(next);
+      return;
+    }
+    const first = cards.find((c) => c.key === open[0]);
+    if (!first) {
+      setOpen([card.key]);
+      return;
+    }
+    if (first.pairId === card.pairId) {
+      const pairId = card.pairId;
+      setAnswers((prev) => [...prev, { wordId: pairId, correct: !errorRef.current[pairId] }]);
+      setMatched((prev) => [...prev, pairId]);
+      setOpen([]);
+      return;
+    }
+    errorRef.current = { ...errorRef.current, [first.pairId]: true, [card.pairId]: true };
+    setMistakes((m) => m + 1);
+    setOpen(next);
+    setResolving(true);
+    timerRef.current = window.setTimeout(() => {
+      setOpen([]);
+      setResolving(false);
+    }, 750);
+  };
+
+  const done = matched.length === words.length && words.length > 0;
+  if (done) {
+    const ok = mistakes === 0;
+    return (
+      <GameStepFinish
+        ok={ok}
+        title={ok ? 'Все пары найдены без ошибок!' : 'Все пары найдены'}
+        onNext={() =>
+          onDone({
+            correct: ok,
+            answers,
+            game: { gameId: 'memory', score: answers.filter((a) => a.correct).length },
+          })
+        }
+      >
+        Мини-игра «Хафиза» тренирует память. Ошибок: {mistakes}.
+      </GameStepFinish>
+    );
+  }
+
+  return (
+    <div className="step-view">
+      <GameProgress label="Мини-игра · Хафиза" current={matched.length} total={words.length} />
+      <div className="step-heading">
+        <h2 className="step-title">Найдите пары «слово — перевод»</h2>
+        <p className="step-hint">Карточки закрыты: открывайте по две и запоминайте, где что лежит.</p>
+      </div>
+      <div className="pairs-grid lesson-pairs-grid">
+        {cards.map((card) => {
+          const isMatched = matched.includes(card.pairId);
+          const isOpen = open.includes(card.key) || isMatched;
+          let cls = 'pair-card memory-card';
+          if (isOpen) cls += ' is-open is-flipped';
+          if (isMatched) cls += ' is-matched';
+          return (
+            <button
+              key={card.key}
+              type="button"
+              className={cls}
+              onClick={() => tap(card)}
+              disabled={isMatched || open.includes(card.key)}
+              aria-label={isOpen ? card.label : 'Закрытая карточка'}
+            >
+              <span className="pair-card-label">{isOpen ? card.label : '?'}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="pairs-footnote">Ошибок: {mistakes}</p>
+    </div>
+  );
+}
+
 export function GameStepView({ step, onDone }: { step: GameStep; onDone: Done }) {
   const kind: LessonGameKind = step.game;
   switch (kind) {
@@ -593,6 +824,10 @@ export function GameStepView({ step, onDone }: { step: GameStep; onDone: Done })
       return <LessonQuizGame key={step.id} step={step} onDone={onDone} />;
     case 'truefalse':
       return <LessonTrueFalseGame key={step.id} step={step} onDone={onDone} />;
+    case 'scramble':
+      return <LessonScrambleGame key={step.id} step={step} onDone={onDone} />;
+    case 'memory':
+      return <LessonMemoryGame key={step.id} step={step} onDone={onDone} />;
   }
 }
 

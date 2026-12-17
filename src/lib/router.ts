@@ -3,7 +3,7 @@ import { DIALOGUES, GRAMMAR_MAP, MODULES, READINGS, isLegalDocId, type LegalDocI
 import type { ModuleId } from '../data/types';
 import { lessonCount } from './lessons';
 
-export const GAME_IDS = ['flashcards', 'pairs', 'quiz', 'truefalse'] as const;
+export const GAME_IDS = ['flashcards', 'pairs', 'quiz', 'truefalse', 'scramble', 'memory'] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
 export type Route =

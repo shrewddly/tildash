@@ -3074,6 +3074,79 @@
   font-size: clamp(0.74rem, 3vw, 0.9rem);
 }
 
+/* Сборка слова из букв и «Хафиза» */
+
+.spell-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.spell-answer {
+  min-height: 62px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px;
+  border: 2px dashed var(--line);
+  border-radius: 18px;
+  background: var(--glass-bg);
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.spell-letters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.spell-tile {
+  min-width: 44px;
+  height: 48px;
+  padding: 0 10px;
+  border: 2px solid var(--purple);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 1.2rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(108, 76, 224, 0.25);
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.spell-tile:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.spell-tile.is-used {
+  opacity: 0.22;
+  border-style: dashed;
+  box-shadow: none;
+  cursor: default;
+}
+
+.memory-card.is-open {
+  border-color: var(--teal);
+  background: var(--card);
+  box-shadow: 0 4px 0 rgba(31, 169, 160, 0.25);
+}
+
+.memory-card.is-flipped .pair-card-label {
+  animation: pop 0.2s ease both;
+}
+
+.memory-card.is-matched {
+  opacity: 0.5;
+}
+
 @media (max-width: 380px) {
   .support-row {
     grid-template-columns: 1fr;

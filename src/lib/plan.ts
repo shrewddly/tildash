@@ -38,6 +38,24 @@ export const MODULE_STAGES: ModuleStage[] = [
     subtitle: 'Дорога, покупки, профессии и погода',
     moduleIds: ['yol', 'sheer', 'kesp', 'mevsim'],
   },
+  {
+    id: 'study',
+    title: 'Учёба и чувства',
+    subtitle: 'Школа, эмоции, праздники и история',
+    moduleIds: ['oquv', 'hisler', 'kultura', 'tarih'],
+  },
+  {
+    id: 'discover',
+    title: 'Мир вокруг',
+    subtitle: 'География, технологии, кафе и спорт',
+    moduleIds: ['cografiya', 'tehnologiya', 'restoran', 'sport'],
+  },
+  {
+    id: 'horizons',
+    title: 'Большое путешествие',
+    subtitle: 'Отдых, сад, финансы и страны',
+    moduleIds: ['tatil', 'bag', 'maliye', 'dunya'],
+  },
 ];
 
 export interface DailyPlanStatus {

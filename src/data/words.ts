@@ -1,4 +1,5 @@
 import type { ModuleId, Word } from './types';
+import { EXTRA_WORDS } from './extra-words';
 
 const w = (
   id: string,
@@ -721,6 +722,7 @@ export const WORDS: Word[] = [
   w('dolu', 'mevsim', 'Dolu', 'Долу', 'Град', 'долу', '🌨️', {
     note: '«Dolu» также значит «полный».',
   }),
+  ...EXTRA_WORDS,
 ];
 
 export const WORD_MAP: Record<string, Word> = Object.fromEntries(WORDS.map((word) => [word.id, word]));

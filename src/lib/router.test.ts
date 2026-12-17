@@ -16,7 +16,7 @@ describe('router: parseHash', () => {
     expect(parseHash('#/modules')).toEqual({ name: 'path' });
     expect(parseHash('#/modules/extra')).toEqual({ name: 'path' });
     expect(parseHash('#/games')).toEqual({ name: 'path' });
-    for (const id of ['flashcards', 'pairs', 'quiz', 'truefalse', 'unknown']) {
+    for (const id of ['flashcards', 'pairs', 'quiz', 'truefalse', 'scramble', 'memory', 'unknown']) {
       expect(parseHash(`#/game/${id}`)).toEqual({ name: 'path' });
     }
     expect(parseHash('#/review')).toEqual({ name: 'review' });
