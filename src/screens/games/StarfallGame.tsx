@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { WORDS, getWord, wordText, type Word } from '../../data';
 import { IconClock, IconHeart, IconStar } from '../../components/Icons';
 import type { ResultSummary, WordAnswer } from '../../lib/progress';
@@ -11,18 +11,46 @@ type Phase = 'intro' | 'play' | 'done';
 
 const GAME_TIME = 60;
 const MAX_HEARTS = 3;
-const LANES = 5;
-const SPAWN_MS = 950;
+const SPAWN_MS = 980;
+const MAX_FALLING = 8;
+const FALL_START = 7.0;
+const FALL_END = 4.0;
+const X_MIN = 15;
+const X_MAX = 85;
+const X_GAP = 13;
+const MAX_DRIFT = 16;
 const SPARK_COLORS = ['#FFC857', '#FFB84D', '#FFD97A', '#FFA94D', '#FFE08A'];
 
 interface FallingStar {
   key: string;
   wordId: string;
-  lane: number;
+  /** Горизонтальная позиция центра звезды в процентах ширины поля. */
+  x: number;
+  /** Боковое смещение к моменту приземления, px. */
+  drift: number;
   duration: number;
+  color: string;
 }
 
 const STAR_POINTS = '50,3 63,33 96,36 71,58 79,92 50,74 21,92 29,58 4,36 37,33';
+
+function randomDrift(): number {
+  return Math.round((Math.random() * 2 - 1) * MAX_DRIFT);
+}
+
+/** Случайная точка по ширине поля, по возможности подальше от уже летящих звёзд. */
+function pickStarX(existing: readonly FallingStar[]): number {
+  let candidate = X_MIN + Math.random() * (X_MAX - X_MIN);
+  for (let attempt = 0; attempt < 10; attempt++) {
+    candidate = X_MIN + Math.random() * (X_MAX - X_MIN);
+    if (existing.every((s) => Math.abs(s.x - candidate) >= X_GAP)) break;
+  }
+  return Math.round(candidate * 10) / 10;
+}
+
+function randomColor(): string {
+  return pickOne(SPARK_COLORS);
+}
 
 export function StarfallGame() {
   const { state, finishGame } = useStore();
@@ -45,7 +73,6 @@ export function StarfallGame() {
   const endedRef = useRef(false);
   const spawnCountRef = useRef(0);
   const targetSpawnedRef = useRef(false);
-  const laneFreeAtRef = useRef<number[]>(Array.from({ length: LANES }, () => 0));
   const flashTimerRef = useRef<number | null>(null);
 
   useEffect(
@@ -105,17 +132,13 @@ export function StarfallGame() {
 
   const spawnStar = useCallback(() => {
     if (endedRef.current) return;
-    const now = Date.now();
-    const freeLanes = Array.from({ length: LANES }, (_, l) => l).filter((l) => now >= laneFreeAtRef.current[l]);
-    if (freeLanes.length === 0) return;
-    const lane = pickOne(freeLanes);
+    if (itemsRef.current.length >= MAX_FALLING) return;
     const curTarget = targetRef.current;
     const spawnIdx = spawnCountRef.current;
-    spawnCountRef.current += 1;
 
     // Целевое слово появляется, только когда его ещё нет на поле.
     // Дистракторы сыплются чаще, поэтому нужную звезду приходится выискивать.
-    const wantTarget = !targetSpawnedRef.current && (spawnIdx % 2 === 0 || freeLanes.length === 1);
+    const wantTarget = !targetSpawnedRef.current && (spawnIdx % 2 === 0 || itemsRef.current.length <= 1);
     let word: Word;
     if (wantTarget) {
       word = curTarget;
@@ -126,12 +149,20 @@ export function StarfallGame() {
       if (candidates.length === 0) candidates = WORDS.filter((w) => w.id !== curTarget.id);
       word = pickOne(candidates);
     }
+    spawnCountRef.current += 1;
 
     const progress = (GAME_TIME - timeRef.current) / GAME_TIME;
-    const duration = Number((5.6 - 2.6 * Math.max(0, Math.min(1, progress))).toFixed(2));
+    const duration = Number((FALL_START - (FALL_START - FALL_END) * Math.max(0, Math.min(1, progress))).toFixed(2));
     const key = `${spawnIdx}:${word.id}`;
-    laneFreeAtRef.current[lane] = now + duration * 1000 + 150;
-    setStars((prev) => [...prev, { key, wordId: word.id, lane, duration }]);
+    const star: FallingStar = {
+      key,
+      wordId: word.id,
+      x: pickStarX(itemsRef.current),
+      drift: randomDrift(),
+      duration,
+      color: randomColor(),
+    };
+    setStars((prev) => [...prev, star]);
   }, [setStars]);
 
   useEffect(() => {
@@ -164,21 +195,13 @@ export function StarfallGame() {
     const distractors = shuffle(WORDS.filter((w) => w.id !== first.id && w.ru !== first.ru));
     const d1 = distractors[0];
     const d2 = distractors[1];
-    const lanes = shuffle(Array.from({ length: LANES }, (_, l) => l));
-    const targetLane = lanes[0];
-    const d1Lane = lanes[1];
-    const d2Lane = lanes[2];
+    // Три стартовые звезды разнесены по ширине, но стоят не в ровный ряд.
+    const spots = shuffle([22, 50, 78]).map((x) => Math.round((x + (Math.random() * 10 - 5)) * 10) / 10);
     const seed: FallingStar[] = [
-      { key: 'seed:0', wordId: d1.id, lane: d1Lane, duration: 6.4 },
-      { key: 'seed:1', wordId: first.id, lane: targetLane, duration: 6.8 },
-      { key: 'seed:2', wordId: d2.id, lane: d2Lane, duration: 7.2 },
+      { key: 'seed:0', wordId: d1.id, x: spots[0], drift: randomDrift(), duration: 7.6, color: SPARK_COLORS[0] },
+      { key: 'seed:1', wordId: first.id, x: spots[1], drift: randomDrift(), duration: 8.0, color: SPARK_COLORS[1] },
+      { key: 'seed:2', wordId: d2.id, x: spots[2], drift: randomDrift(), duration: 8.4, color: SPARK_COLORS[2] },
     ];
-    const now = Date.now();
-    const freeAt = Array.from({ length: LANES }, () => now);
-    freeAt[d1Lane] = now + 6400;
-    freeAt[targetLane] = now + 6800;
-    freeAt[d2Lane] = now + 7200;
-    laneFreeAtRef.current = freeAt;
     itemsRef.current = seed;
     setItems(seed);
     setScore(0);
@@ -192,7 +215,6 @@ export function StarfallGame() {
   const tapStar = (item: FallingStar) => {
     if (endedRef.current) return;
     setStars((prev) => prev.filter((s) => s.key !== item.key));
-    laneFreeAtRef.current[item.lane] = 0;
     if (item.wordId === targetRef.current.id) {
       scoreRef.current += 1;
       setScore(scoreRef.current);
@@ -209,7 +231,6 @@ export function StarfallGame() {
   const onFall = (item: FallingStar) => {
     if (endedRef.current) return;
     setStars((prev) => prev.filter((s) => s.key !== item.key));
-    laneFreeAtRef.current[item.lane] = 0;
     if (item.wordId === targetRef.current.id) {
       flashFeedback('bad');
       loseHeart();
@@ -226,7 +247,7 @@ export function StarfallGame() {
         subtitle="«Жылдыз» значит «звезда». Ловите звёзды со словами, пока они не упали!"
         rules={[
           'Вверху появляется слово по-русски. Нажимайте на падающие звёзды с его переводом.',
-          'Полос пять, звёзды сыплются часто, а нужная звезда может появиться в любой полосе — и не сразу.',
+          'Звёзды падают в хаотичном порядке — в любой точке неба, а не по ровным дорожкам, и постепенно ускоряются.',
           'Верное попадание — плюс звезда. Неверное слово или упавшая нужная звезда отнимают одну из трёх жизней.',
           'Игра длится 60 секунд. Каждая собранная звезда — 2 XP (не больше 30 XP за партию).',
         ]}
@@ -286,17 +307,19 @@ export function StarfallGame() {
               key={item.key}
               type="button"
               className="star-item"
-              style={{
-                left: `${((item.lane + 0.5) / LANES) * 100}%`,
-                width: `calc(${100 / LANES}% - 6px)`,
-                animationDuration: `${item.duration}s`,
-              }}
+              style={
+                {
+                  left: `${item.x}%`,
+                  animationDuration: `${item.duration}s`,
+                  '--drift': `${item.drift}px`,
+                } as CSSProperties
+              }
               onClick={() => tapStar(item)}
               onAnimationEnd={() => onFall(item)}
               aria-label={wordText(word, script)}
             >
               <svg viewBox="0 0 100 100" className="star-shape" aria-hidden="true">
-                <polygon points={STAR_POINTS} fill={SPARK_COLORS[item.lane % SPARK_COLORS.length]} stroke="#E0A100" strokeWidth="3" strokeLinejoin="round" />
+                <polygon points={STAR_POINTS} fill={item.color} stroke="#E0A100" strokeWidth="3" strokeLinejoin="round" />
               </svg>
               <span className="star-word">{wordText(word, script)}</span>
             </button>
@@ -305,7 +328,7 @@ export function StarfallGame() {
       </div>
 
       <p className="star-hint">
-        Ищите среди пяти дорожек звезду с переводом слова из подсказки. Неверное слово или упавшая нужная звезда отнимают жизнь.
+        Звёзды падают в хаотичном порядке. Ищите среди них звезду с переводом слова из подсказки: неверное слово или упавшая нужная звезда отнимают жизнь.
       </p>
     </div>
   );

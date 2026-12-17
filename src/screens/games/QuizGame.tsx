@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { WORDS, wordText, type Word } from '../../data';
+import type { Script } from '../../data/types';
 import { IconCheck, IconVolume, IconX } from '../../components/Icons';
 import { ProgressBar } from '../../components/ui';
 import type { ResultSummary, WordAnswer } from '../../lib/progress';
@@ -9,7 +10,7 @@ import { useStore } from '../../lib/store';
 import { GameIntro, GameResultView, GameTopBar } from './GameResult';
 
 type Phase = 'intro' | 'play' | 'done';
-type QType = 'listen' | 'toRu' | 'toCrh';
+type QType = 'listen' | 'toRu' | 'toCrh' | 'script';
 
 interface Question {
   word: Word;
@@ -19,16 +20,50 @@ interface Question {
 }
 
 const TOTAL_QUESTIONS = 10;
-const OPTION_LABELS = ['A', 'B', 'C', 'D'];
+const OPTION_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+/** Типы заданий партии: по три аудирования и перевода, два обратных перевода и два задания на алфавит. */
+function pickTypes(): QType[] {
+  return shuffle<QType>([
+    'listen',
+    'listen',
+    'listen',
+    'toRu',
+    'toRu',
+    'toRu',
+    'toCrh',
+    'toCrh',
+    'script',
+    'script',
+  ]);
+}
+
+/** Текст варианта ответа для конкретного типа задания. */
+function optionLabel(word: Word, type: QType, script: Script): string {
+  if (type === 'toRu' || type === 'listen') return word.ru;
+  if (type === 'toCrh') return wordText(word, script);
+  return script === 'lat' ? word.cyr : word.lat;
+}
 
 function buildQuestions(): Question[] {
   const words = sample(WORDS, TOTAL_QUESTIONS);
+  const types = pickTypes();
   return words.map((word, i) => {
-    const type: QType = i % 3 === 0 ? 'listen' : i % 3 === 1 ? 'toRu' : 'toCrh';
-    const pool = shuffle(WORDS.filter((w) => w.id !== word.id && w.ru !== word.ru && w.lat !== word.lat));
+    const type = types[i];
+    // Сначала пробуем взять дистракторы из того же модуля — так варианты
+    // правдоподобнее и угадать ответ сложнее.
+    const sameModule = WORDS.filter(
+      (w) => w.moduleId === word.moduleId && w.id !== word.id && w.ru !== word.ru && optionLabel(w, type, 'lat') !== optionLabel(word, type, 'lat'),
+    );
+    const others = WORDS.filter(
+      (w) => w.id !== word.id && w.ru !== word.ru && optionLabel(w, type, 'lat') !== optionLabel(word, type, 'lat'),
+    );
+    const pool = shuffle([...shuffle(sameModule), ...shuffle(others)]);
     const unique = new Map<string, Word>();
     for (const w of pool) {
-      if (!unique.has(w.ru)) unique.set(w.ru, w);
+      const label = optionLabel(w, type, 'lat');
+      if (label === optionLabel(word, type, 'lat')) continue;
+      if (!unique.has(label)) unique.set(label, w);
       if (unique.size >= 3) break;
     }
     const optionWords = shuffle([word, ...unique.values()]);
@@ -44,10 +79,13 @@ export function QuizGame() {
   const [index, setIndex] = useState(0);
   const [chosen, setChosen] = useState<number | null>(null);
   const [correct, setCorrect] = useState(0);
+  const [streak, setStreak] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [summary, setSummary] = useState<ResultSummary | null>(null);
   const answersRef = useRef<WordAnswer[]>([]);
   const correctRef = useRef(0);
+  const streakRef = useRef(0);
+  const maxStreakRef = useRef(0);
   const playTimer = useRef<number | null>(null);
 
   useEffect(
@@ -62,10 +100,13 @@ export function QuizGame() {
     setIndex(0);
     setChosen(null);
     setCorrect(0);
+    setStreak(0);
     setPlaying(false);
     setSummary(null);
     answersRef.current = [];
     correctRef.current = 0;
+    streakRef.current = 0;
+    maxStreakRef.current = 0;
     setPhase('play');
   };
 
@@ -85,7 +126,13 @@ export function QuizGame() {
     const ok = optionIndex === question.answer;
     if (ok) {
       correctRef.current += 1;
+      streakRef.current += 1;
+      maxStreakRef.current = Math.max(maxStreakRef.current, streakRef.current);
       setCorrect(correctRef.current);
+      setStreak(streakRef.current);
+    } else {
+      streakRef.current = 0;
+      setStreak(0);
     }
     answersRef.current = [...answersRef.current, { wordId: question.word.id, correct: ok }];
   };
@@ -98,9 +145,10 @@ export function QuizGame() {
       setPlaying(false);
       return;
     }
+    const bonus = Math.min(3, Math.floor(maxStreakRef.current / 3));
     const res = finishGame({
       gameId: 'quiz',
-      xp: correctRef.current * 2,
+      xp: correctRef.current * 2 + bonus,
       score: correctRef.current,
       answers: answersRef.current,
     });
@@ -114,11 +162,12 @@ export function QuizGame() {
       <GameIntro
         emoji="🧠"
         title="Викторина"
-        subtitle="Десять вопросов на перевод, обратный перевод и понимание на слух."
+        subtitle="Десять вопросов на перевод, обратный перевод, алфавит и понимание на слух."
         rules={[
-          'В каждом вопросе четыре варианта ответа, верный только один.',
-          'Типы заданий чередуются: аудирование, перевод с крымскотатарского и на крымскотатарский.',
-          'За каждый верный ответ — 2 XP (максимум 20 XP за партию). Ответы обновляют повторение слов.',
+          'В каждом вопросе четыре варианта ответа, верный только один; типы заданий и их порядок каждый раз новые.',
+          'Среди дистракторов часто попадаются слова из того же модуля — выбирайте внимательнее.',
+          'За верный ответ — 2 XP, а за серию из трёх и более верных ответов подряд начисляется бонус до 3 XP (максимум 23 XP за партию).',
+          'Ответы обновляют повторение слов.',
         ]}
         best={best ? `${best} из ${TOTAL_QUESTIONS} верных ответов` : undefined}
         onStart={start}
@@ -128,7 +177,8 @@ export function QuizGame() {
 
   if (phase === 'done') {
     const finalCorrect = summary ? correct : correctRef.current;
-    const xp = summary?.xpGained ?? finalCorrect * 2;
+    const bonus = Math.min(3, Math.floor(maxStreakRef.current / 3));
+    const xp = summary?.xpGained ?? finalCorrect * 2 + bonus;
     const title = finalCorrect >= 9 ? 'Блестящий результат!' : finalCorrect >= 6 ? 'Хорошая работа!' : finalCorrect >= 3 ? 'Неплохо для начала!' : 'Есть куда расти!';
     return (
       <GameResultView
@@ -136,7 +186,7 @@ export function QuizGame() {
         title={title}
         stats={[
           { label: 'верных ответов', value: `${finalCorrect} из ${TOTAL_QUESTIONS}` },
-          { label: 'точность', value: `${finalCorrect * 10}%` },
+          { label: 'лучшая серия', value: `${maxStreakRef.current}` },
           { label: 'новых XP', value: `${xp}` },
         ]}
         xpGained={xp}
@@ -158,7 +208,10 @@ export function QuizGame() {
         <span>
           Вопрос {index + 1} из {questions.length}
         </span>
-        <span>Верно: {correct}</span>
+        <span>
+          Верно: {correct}
+          {streak >= 2 ? ` · серия ${streak}🔥` : ''}
+        </span>
       </div>
       <ProgressBar value={index / questions.length} color="#E0A100" label="Прогресс викторины" />
 
@@ -185,18 +238,26 @@ export function QuizGame() {
             <div className="quiz-prompt-word">{wordText(question.word, script)}</div>
             <h2 className="step-title">Что значит это слово?</h2>
           </>
-        ) : (
+        ) : question.type === 'toCrh' ? (
           <>
             <div className="step-kicker">Обратный перевод</div>
             <div className="quiz-prompt-word quiz-prompt-ru">{question.word.ru}</div>
             <h2 className="step-title">Как это будет по-крымскотатарски?</h2>
+          </>
+        ) : (
+          <>
+            <div className="step-kicker">Другой алфавит</div>
+            <div className="quiz-prompt-word">{wordText(question.word, script)}</div>
+            <h2 className="step-title">
+              {script === 'lat' ? 'Как это слово пишется в кириллице?' : 'Как это слово пишется латиницей?'}
+            </h2>
           </>
         )}
       </div>
 
       <div className="options">
         {question.optionWords.map((w, i) => {
-          const label = question.type === 'toCrh' ? wordText(w, script) : w.ru;
+          const label = optionLabel(w, question.type, script);
           let cls = 'option-btn';
           if (answered) {
             if (i === question.answer) cls += ' is-correct';

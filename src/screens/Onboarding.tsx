@@ -166,7 +166,7 @@ export function Onboarding() {
                 Начать учиться
               </button>
             </div>
-            <p className="onb-legal">Без регистрации. Прогресс хранится только на вашем устройстве.</p>
+            <p className="onb-legal">Аккаунт необязателен. Прогресс хранится только на вашем устройстве.</p>
           </div>
         ) : null}
       </div>

@@ -21,6 +21,12 @@ describe('router: parseHash', () => {
     expect(parseHash('#/reading')).toEqual({ name: 'reading' });
     expect(parseHash('#/progress')).toEqual({ name: 'progress' });
     expect(parseHash('#/profile')).toEqual({ name: 'profile' });
+    expect(parseHash('#/account')).toEqual({ name: 'account' });
+    expect(parseHash('#/legal/terms')).toEqual({ name: 'legal', docId: 'terms' });
+    expect(parseHash('#/legal/privacy')).toEqual({ name: 'legal', docId: 'privacy' });
+    expect(parseHash('#/legal/consent')).toEqual({ name: 'legal', docId: 'consent' });
+    expect(parseHash('#/legal/unknown')).toEqual({ name: 'notFound' });
+    expect(parseHash('#/legal')).toEqual({ name: 'notFound' });
     expect(parseHash('#/about')).toEqual({ name: 'about' });
   });
 

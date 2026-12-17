@@ -9,6 +9,17 @@ import {
   type ReactNode,
 } from 'react';
 import type { Achievement, Script, StatsSnapshot } from '../data/types';
+import {
+  deleteAccount as deleteAccountPure,
+  getSessionAccount,
+  loginAccount,
+  logoutAccount,
+  progressStorageKey,
+  registerAccount,
+  type LoginInput,
+  type PublicAccount,
+  type RegisterInput,
+} from './auth';
 import { speak, stopSpeaking } from './speech';
 import {
   applyGameResult,
@@ -18,6 +29,7 @@ import {
   completeOnboarding as completeOnboardingPure,
   loadProgress,
   levelInfo,
+  safeStorage,
   saveProgress,
   snapshot,
   updateSettings as updateSettingsPure,
@@ -34,6 +46,8 @@ interface StoreValue {
   state: Progress;
   stats: StatsSnapshot;
   level: LevelInfo;
+  /** Текущий аккаунт (хранится на этом устройстве) или null для гостевого режима. */
+  account: PublicAccount | null;
   completeOnboarding(input: { name: string; script: Script; dailyGoalXp: number }): void;
   updateSettings(patch: SettingsPatch): void;
   resetAll(): void;
@@ -41,6 +55,10 @@ interface StoreValue {
   finishReview(input: ReviewResultInput): ResultSummary;
   finishGame(input: GameResultInput): ResultSummary;
   markGrammarRead(id: string): void;
+  register(input: RegisterInput): Promise<void>;
+  login(input: LoginInput): Promise<void>;
+  logout(): void;
+  deleteAccount(): void;
   /** Озвучить текст с учётом настроек (звук включён, скорость речи). */
   say(text: string, onEnd?: () => void): void;
 }
@@ -48,12 +66,16 @@ interface StoreValue {
 const StoreContext = createContext<StoreValue | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<Progress>(() => loadProgress());
+  const [account, setAccount] = useState<PublicAccount | null>(() => getSessionAccount());
+  const accountIdRef = useRef<string | null>(account?.id ?? null);
+  const [state, setState] = useState<Progress>(() =>
+    loadProgress(safeStorage(), progressStorageKey(account?.id ?? null)),
+  );
   const stateRef = useRef(state);
 
   useEffect(() => {
     stateRef.current = state;
-    saveProgress(state);
+    saveProgress(state, safeStorage(), progressStorageKey(accountIdRef.current));
   }, [state]);
 
   useEffect(() => {
@@ -124,6 +146,50 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  const register = useCallback(async (input: RegisterInput) => {
+    const created = await registerAccount(input);
+    const storage = safeStorage();
+    const prevId = accountIdRef.current;
+    if (prevId) saveProgress(stateRef.current, storage, progressStorageKey(prevId));
+    // Новый аккаунт на этом устройстве получает текущий прогресс,
+    // чтобы создание аккаунта не обнуляло уже пройденное.
+    accountIdRef.current = created.id;
+    saveProgress(stateRef.current, storage, progressStorageKey(created.id));
+    setAccount(created);
+  }, []);
+
+  const login = useCallback(
+    async (input: LoginInput) => {
+      const logged = await loginAccount(input);
+      const storage = safeStorage();
+      saveProgress(stateRef.current, storage, progressStorageKey(accountIdRef.current));
+      const nextState = loadProgress(storage, progressStorageKey(logged.id));
+      accountIdRef.current = logged.id;
+      setAccount(logged);
+      commit(nextState);
+    },
+    [commit],
+  );
+
+  const logout = useCallback(() => {
+    stopSpeaking();
+    saveProgress(stateRef.current, safeStorage(), progressStorageKey(accountIdRef.current));
+    logoutAccount();
+    accountIdRef.current = null;
+    setAccount(null);
+    commit(loadProgress(safeStorage(), progressStorageKey(null)));
+  }, [commit]);
+
+  const deleteAccount = useCallback(() => {
+    const id = accountIdRef.current;
+    if (!id) return;
+    stopSpeaking();
+    deleteAccountPure(id);
+    accountIdRef.current = null;
+    setAccount(null);
+    commit(loadProgress(safeStorage(), progressStorageKey(null)));
+  }, [commit]);
+
   const say = useCallback((text: string, onEnd?: () => void) => {
     const current = stateRef.current;
     if (!current.sound) {
@@ -142,6 +208,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       state,
       stats,
       level,
+      account,
       completeOnboarding,
       updateSettings,
       resetAll,
@@ -149,9 +216,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       finishReview,
       finishGame,
       markGrammarRead,
+      register,
+      login,
+      logout,
+      deleteAccount,
       say,
     }),
-    [state, stats, level, completeOnboarding, updateSettings, resetAll, finishLesson, finishReview, finishGame, markGrammarRead, say],
+    [
+      state,
+      stats,
+      level,
+      account,
+      completeOnboarding,
+      updateSettings,
+      resetAll,
+      finishLesson,
+      finishReview,
+      finishGame,
+      markGrammarRead,
+      register,
+      login,
+      logout,
+      deleteAccount,
+      say,
+    ],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

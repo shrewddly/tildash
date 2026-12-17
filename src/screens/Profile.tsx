@@ -32,7 +32,7 @@ function isIOS(): boolean {
 }
 
 export function ProfileScreen() {
-  const { state, updateSettings, resetAll, say } = useStore();
+  const { state, account, updateSettings, resetAll, say } = useStore();
   const [name, setName] = useState(state.name);
   const [confirmReset, setConfirmReset] = useState(false);
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
@@ -92,6 +92,29 @@ export function ProfileScreen() {
   return (
     <div className="screen">
       <ScreenHeader title="Профиль и настройки" subtitle="Всё хранится только на этом устройстве" />
+
+      {/* Аккаунт */}
+      <section className="card settings-card account-banner">
+        <div className="account-banner-row">
+          <div className="account-avatar" aria-hidden="true">
+            {account ? account.email.slice(0, 1).toUpperCase() : '👤'}
+          </div>
+          <div className="account-banner-text">
+            <div className="settings-title">{account ? 'Вы вошли в аккаунт' : 'Гостевой режим'}</div>
+            <div className="account-email">{account ? account.email : 'Аккаунт не создан'}</div>
+            <p className="settings-hint">
+              {account
+                ? 'Прогресс этого аккаунта хранится отдельно от гостевого.'
+                : 'Можно заниматься без аккаунта или создать его, чтобы хранить прогресс отдельно.'}
+            </p>
+          </div>
+        </div>
+        <div className="settings-links">
+          <button type="button" className="btn btn-primary btn-block" onClick={() => navigate('/account')}>
+            {account ? 'Управление аккаунтом' : 'Войти или создать аккаунт'}
+          </button>
+        </div>
+      </section>
 
       <div className="profile-hero">
         <div className="profile-avatar" aria-hidden="true">
@@ -308,10 +331,14 @@ export function ProfileScreen() {
       <section className="card settings-card">
         <h2 className="settings-title">Данные и память</h2>
         <p className="settings-text">
-          Прогресс, достижения и настройки хранятся в локальном хранилище браузера. Аккаунта нет, данные никуда не
-          отправляются. Если очистить данные сайта или сменить устройство, прогресс не сохранится.
+          Прогресс, достижения и настройки хранятся в локальном хранилище браузера и никуда не отправляются: у
+          гостевого режима и у каждого аккаунта на этом устройстве своя отдельная копия. Если очистить данные сайта или
+          сменить устройство, прогресс не сохранится.
         </p>
         <div className="settings-links">
+          <button type="button" className="btn btn-ghost btn-block" onClick={() => navigate('/legal/privacy')}>
+            Политика конфиденциальности
+          </button>
           <button type="button" className="btn btn-ghost btn-block" onClick={() => navigate('/about')}>
             <IconInfo size={18} /> О приложении и правовая информация
           </button>

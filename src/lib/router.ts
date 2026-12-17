@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { DIALOGUES, GRAMMAR_MAP, MODULES, READINGS } from '../data';
+import { DIALOGUES, GRAMMAR_MAP, MODULES, READINGS, isLegalDocId, type LegalDocId } from '../data';
 import type { ModuleId } from '../data/types';
 import { LESSON_COUNT } from './lessons';
 
@@ -24,6 +24,8 @@ export type Route =
   | { name: 'readingDetail'; readingId: string }
   | { name: 'progress' }
   | { name: 'profile' }
+  | { name: 'account' }
+  | { name: 'legal'; docId: LegalDocId }
   | { name: 'about' }
   | { name: 'notFound' };
 
@@ -89,6 +91,10 @@ export function parseHash(hash: string): Route {
       return { name: 'progress' };
     case 'profile':
       return { name: 'profile' };
+    case 'account':
+      return { name: 'account' };
+    case 'legal':
+      return a && isLegalDocId(a) ? { name: 'legal', docId: a } : { name: 'notFound' };
     case 'about':
       return { name: 'about' };
     default:

@@ -38,14 +38,19 @@ export function FlashcardsGame() {
   const [reverse, setReverse] = useState<boolean>(() => loadReversePref());
   const [summary, setSummary] = useState<ResultSummary | null>(null);
   const answersRef = useRef<WordAnswer[]>([]);
-  const knownRef = useRef(0);
+  const rememberedRef = useRef<Set<string>>(new Set());
+  const retriedRef = useRef<Set<string>>(new Set());
+  const gradedRef = useRef<Set<string>>(new Set());
 
   const start = () => {
-    setCards(sample(WORDS, CARDS_PER_GAME));
+    const deck = sample(WORDS, CARDS_PER_GAME);
+    setCards(deck);
     setIndex(0);
     setFlipped(false);
     setKnown(0);
-    knownRef.current = 0;
+    rememberedRef.current = new Set();
+    retriedRef.current = new Set();
+    gradedRef.current = new Set();
     answersRef.current = [];
     setSummary(null);
     setPhase('play');
@@ -59,20 +64,33 @@ export function FlashcardsGame() {
   const answer = (knew: boolean) => {
     const word = cards[index];
     if (!word) return;
-    answersRef.current = [...answersRef.current, { wordId: word.id, correct: knew }];
-    if (knew) {
-      knownRef.current += 1;
-      setKnown(knownRef.current);
+    const firstGrade = !gradedRef.current.has(word.id);
+    if (firstGrade) {
+      gradedRef.current.add(word.id);
+      answersRef.current = [...answersRef.current, { wordId: word.id, correct: knew }];
     }
-    if (index + 1 < cards.length) {
+    if (knew) {
+      rememberedRef.current.add(word.id);
+      setKnown(rememberedRef.current.size);
+    }
+    // Слова, которые не вспомнились, возвращаются в конец колоды ещё раз —
+    // так их можно запомнить уже по ходу партии.
+    const willRepeat = !knew && !retriedRef.current.has(word.id);
+    if (willRepeat) {
+      retriedRef.current.add(word.id);
+      setCards((prev) => [...prev, word]);
+    }
+    const nextLength = cards.length + (willRepeat ? 1 : 0);
+    if (index + 1 < nextLength) {
       setIndex(index + 1);
       setFlipped(false);
       return;
     }
+    const finalKnown = rememberedRef.current.size;
     const res = finishGame({
       gameId: 'flashcards',
-      xp: knownRef.current,
-      score: knownRef.current,
+      xp: finalKnown,
+      score: finalKnown,
       answers: answersRef.current,
     });
     setSummary(res);
@@ -89,7 +107,8 @@ export function FlashcardsGame() {
         rules={[
           'В колоде 10 случайных слов из всего курса.',
           'Нажмите на карточку, чтобы увидеть ответ, затем выберите «Помню» или «Не помню».',
-          'За каждое слово, которое вы помните, — 1 XP. Ответы обновляют интервальное повторение.',
+          'Слова, которые вы не вспомнили, вернутся в конец колоды ещё раз — их можно запомнить по ходу партии.',
+          'За каждое слово, которое вы помните, — 1 XP (каждое слово учитывается один раз). Ответы обновляют интервальное повторение.',
         ]}
         best={best ? `${best} из ${CARDS_PER_GAME} слов` : undefined}
         onStart={start}
@@ -118,7 +137,7 @@ export function FlashcardsGame() {
         emoji="🃏"
         title="Колода пройдена!"
         stats={[
-          { label: 'помню слов', value: `${known} из ${cards.length}` },
+          { label: 'помню слов', value: `${known} из ${CARDS_PER_GAME}` },
           { label: 'новых XP', value: `${xp}` },
         ]}
         xpGained={xp}
@@ -130,6 +149,7 @@ export function FlashcardsGame() {
 
   const word = cards[index];
   if (!word) return null;
+  const isRetry = index >= CARDS_PER_GAME;
 
   return (
     <div className="game-screen">
@@ -137,6 +157,7 @@ export function FlashcardsGame() {
       <div className="game-progress-row">
         <span>
           Карточка {index + 1} из {cards.length}
+          {isRetry ? ' · повторение' : ''}
         </span>
         <span>Помню: {known}</span>
       </div>

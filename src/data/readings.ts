@@ -537,7 +537,7 @@ export const READINGS: Reading[] = [
       {
         id: 'rd-yol-q3',
         question: 'Что находится в порту?',
-        options: [ru('Корабль и лодка'), ru('Самолёт и вертолёт'), ru('Поезд и трамвай')],
+        options: [ru('Корабль и лодка'), ru('Самолёт и поезд'), ru('Велосипед и машина')],
         answer: 0,
         explain: 'Limanda gemi ve qayıq bar. — В порту есть корабль и лодка.',
       },

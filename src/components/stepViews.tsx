@@ -291,13 +291,14 @@ export function ChoiceView({ step, onDone }: { step: ChoiceStep; onDone: Done })
   const script = state.script;
   const { item } = step;
   const [chosen, setChosen] = useState<number | null>(null);
+  const [orderSeed] = useState(() => Math.random().toString(36).slice(2));
   const { options, answer } = useMemo(() => {
     const mixed = seededShuffle(
       item.options.map((option, index) => ({ option, index })),
-      `${item.id}:options`,
+      `${item.id}:options:${orderSeed}`,
     );
     return { options: mixed, answer: mixed.findIndex((x) => x.index === item.answer) };
-  }, [item]);
+  }, [item, orderSeed]);
   const answered = chosen !== null;
   const isCorrect = chosen === answer;
 
@@ -363,9 +364,17 @@ export function ListenView({ step, onDone }: { step: ListenStep; onDone: Done })
   const word = getWord(step.wordId);
   const [chosen, setChosen] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [orderSeed] = useState(() => Math.random().toString(36).slice(2));
   const timer = useRef<number | null>(null);
+  const { options, answer } = useMemo(() => {
+    const mixed = seededShuffle(
+      step.options.map((option, index) => ({ option, index })),
+      `${step.id}:listen:${orderSeed}`,
+    );
+    return { options: mixed.map((x) => x.option), answer: mixed.findIndex((x) => x.index === step.answer) };
+  }, [step.id, step.options, step.answer, orderSeed]);
   const answered = chosen !== null;
-  const isCorrect = chosen === step.answer;
+  const isCorrect = chosen === answer;
 
   useEffect(
     () => () => {
@@ -402,10 +411,10 @@ export function ListenView({ step, onDone }: { step: ListenStep; onDone: Done })
         {!state.sound ? <p className="step-hint">Звук выключен в настройках профиля — можно ответить по памяти.</p> : null}
       </div>
       <div className="options">
-        {step.options.map((option, index) => {
+        {options.map((option, index) => {
           let cls = 'option-btn';
           if (answered) {
-            if (index === step.answer) cls += ' is-correct';
+            if (index === answer) cls += ' is-correct';
             else if (index === chosen) cls += ' is-wrong';
             else cls += ' is-dim';
           }
@@ -413,8 +422,8 @@ export function ListenView({ step, onDone }: { step: ListenStep; onDone: Done })
             <button key={index} type="button" className={cls} onClick={() => !answered && setChosen(index)} disabled={answered}>
               <span className="option-key">{LETTER_LABELS[index] ?? index + 1}</span>
               <span className="option-text">{option}</span>
-              {answered && index === step.answer ? <IconCheck size={20} /> : null}
-              {answered && index === chosen && index !== step.answer ? <IconX size={20} /> : null}
+              {answered && index === answer ? <IconCheck size={20} /> : null}
+              {answered && index === chosen && index !== answer ? <IconX size={20} /> : null}
             </button>
           );
         })}
@@ -438,7 +447,9 @@ export function ListenView({ step, onDone }: { step: ListenStep; onDone: Done })
 export function MatchView({ step, onDone }: { step: MatchStep; onDone: Done }) {
   const { state } = useStore();
   const script = state.script;
-  const rightOrder = useMemo(() => seededShuffle(step.wordIds, `${step.id}:right`), [step.id, step.wordIds]);
+  const [orderSeed] = useState(() => Math.random().toString(36).slice(2));
+  const leftOrder = useMemo(() => seededShuffle(step.wordIds, `${step.id}:left:${orderSeed}`), [step.id, step.wordIds, orderSeed]);
+  const rightOrder = useMemo(() => seededShuffle(step.wordIds, `${step.id}:right:${orderSeed}`), [step.id, step.wordIds, orderSeed]);
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
   const [matched, setMatched] = useState<Record<string, true>>({});
   const [wrongFlash, setWrongFlash] = useState<{ left: string; right: string } | null>(null);
@@ -497,7 +508,7 @@ export function MatchView({ step, onDone }: { step: MatchStep; onDone: Done }) {
       </div>
       <div className="match-grid">
         <div className="match-col">
-          {step.wordIds.map((id) => {
+          {leftOrder.map((id) => {
             const done = !!matched[id];
             const selected = selectedLeft === id;
             const wrong = wrongFlash?.left === id;
@@ -567,22 +578,32 @@ export function BuilderView({ step, onDone }: { step: BuilderStep; onDone: Done 
   const script = state.script;
   const phrase = step.phrase;
   const phraseText = script === 'lat' ? phrase.lat : phrase.cyr;
+  const [attemptSeed] = useState(() => Math.random().toString(36).slice(2));
 
   const tiles = useMemo<Tile[]>(() => {
     const tokens = tokenizePhrase(phraseText);
-    const withKeys: Tile[] = tokens.map((token, i) => ({ key: `${i}:${token}`, token }));
+    const withKeys: Tile[] = tokens.map((token, i) => ({ key: `p:${i}:${token}`, token }));
+    const seen = new Set(tokens.map((t) => t.toLowerCase()));
+    // Лишние слова-дистракторы из того же модуля: нужную последовательность
+    // приходится выбирать среди большего числа плиток.
+    step.distractors.forEach((id, i) => {
+      const token = wordText(getWord(id), script);
+      const lower = token.toLowerCase();
+      if (seen.has(lower)) return;
+      seen.add(lower);
+      withKeys.push({ key: `d:${i}:${token}`, token });
+    });
     // Перемешиваем так, чтобы порядок отличался от исходного (если плиток больше одной).
-    const shuffled = seededShuffle(withKeys, `${step.id}:${script}`);
+    const shuffled = seededShuffle(withKeys, `${step.id}:${script}:${attemptSeed}`);
     if (withKeys.length > 1 && shuffled.every((t, i) => t.token === withKeys[i].token)) {
       return [...shuffled.slice(1), shuffled[0]];
     }
     return shuffled;
-  }, [phraseText, script, step.id]);
+  }, [phraseText, script, step.id, step.distractors, attemptSeed]);
 
   const [chosen, setChosen] = useState<Tile[]>([]);
   const [checked, setChecked] = useState<null | boolean>(null);
   const usedKeys = new Set(chosen.map((t) => t.key));
-  const allUsed = chosen.length === tiles.length;
 
   const choose = (tile: Tile) => {
     if (checked !== null || usedKeys.has(tile.key)) return;
@@ -597,7 +618,7 @@ export function BuilderView({ step, onDone }: { step: BuilderStep; onDone: Done 
     setChosen((prev) => prev.filter((t) => t.key !== key));
   };
   const check = () => {
-    if (checked !== null || !allUsed) return;
+    if (checked !== null || chosen.length === 0) return;
     setChecked(checkBuiltPhrase(chosen.map((t) => t.token), phraseText));
   };
 
@@ -621,6 +642,7 @@ export function BuilderView({ step, onDone }: { step: BuilderStep; onDone: Done 
         )}
       </div>
 
+      <p className="step-hint">В наборе есть лишние слова — выберите только те, что нужны для предложения.</p>
       <div className="builder-pool">
         {tiles.map((tile) => (
           <button
@@ -640,7 +662,7 @@ export function BuilderView({ step, onDone }: { step: BuilderStep; onDone: Done 
           <button type="button" className="btn btn-ghost" onClick={removeLast} disabled={chosen.length === 0}>
             Стереть
           </button>
-          <button type="button" className="btn btn-primary" onClick={check} disabled={!allUsed}>
+          <button type="button" className="btn btn-primary" onClick={check} disabled={chosen.length === 0}>
             Проверить
           </button>
         </div>
@@ -823,16 +845,17 @@ export function InlineQuiz({ items, title = 'Проверьте понимани
   const { state } = useStore();
   const script = state.script;
   const [chosen, setChosen] = useState<Record<string, number>>({});
+  const [orderSeed] = useState(() => Math.random().toString(36).slice(2));
   const prepared = useMemo(
     () =>
       items.map((item) => {
         const mixed = seededShuffle(
           item.options.map((option, index) => ({ option, index })),
-          `${item.id}:options`,
+          `${item.id}:options:${orderSeed}`,
         );
         return { item, options: mixed, answer: mixed.findIndex((x) => x.index === item.answer) };
       }),
-    [items],
+    [items, orderSeed],
   );
   return (
     <section className="inline-quiz">

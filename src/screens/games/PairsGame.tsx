@@ -56,9 +56,13 @@ export function PairsGame() {
   const [resolving, setResolving] = useState(false);
   const [roundDone, setRoundDone] = useState(false);
   const [totalMistakes, setTotalMistakes] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
   const [summary, setSummary] = useState<ResultSummary | null>(null);
 
   const mistakesRef = useRef(0);
+  const roundMistakesRef = useRef(0);
+  const cleanRoundsRef = useRef(0);
+  const startedAtRef = useRef(0);
   const pairErrorRef = useRef<Record<string, boolean>>({});
   const answersRef = useRef<WordAnswer[]>([]);
   const pairsFoundRef = useRef(0);
@@ -70,6 +74,14 @@ export function PairsGame() {
     },
     [],
   );
+
+  useEffect(() => {
+    if (phase !== 'play') return;
+    const clock = window.setInterval(() => {
+      setElapsed(Math.floor((Date.now() - startedAtRef.current) / 1000));
+    }, 1000);
+    return () => window.clearInterval(clock);
+  }, [phase]);
 
   const start = () => {
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
@@ -83,8 +95,12 @@ export function PairsGame() {
     setResolving(false);
     setRoundDone(false);
     setTotalMistakes(0);
+    setElapsed(0);
     setSummary(null);
     mistakesRef.current = 0;
+    roundMistakesRef.current = 0;
+    cleanRoundsRef.current = 0;
+    startedAtRef.current = Date.now();
     pairErrorRef.current = {};
     answersRef.current = [];
     pairsFoundRef.current = 0;
@@ -94,7 +110,7 @@ export function PairsGame() {
   const finish = () => {
     const pairs = pairsFoundRef.current;
     const roundsDone = Math.ceil(pairs / PAIRS_PER_ROUND);
-    const xp = Math.max(1, roundsDone * 2 - mistakesRef.current);
+    const xp = Math.max(1, roundsDone * 2 + cleanRoundsRef.current - mistakesRef.current);
     const res = finishGame({ gameId: 'pairs', xp, score: pairs, answers: answersRef.current });
     setSummary(res);
     setPhase('done');
@@ -106,6 +122,7 @@ export function PairsGame() {
       finish();
       return;
     }
+    roundMistakesRef.current = 0;
     setRound(next);
     setCards(makeCards(deck.slice(next * PAIRS_PER_ROUND, (next + 1) * PAIRS_PER_ROUND), script));
     setSelected([]);
@@ -140,11 +157,15 @@ export function PairsGame() {
       setMatched((prev) => [...prev, pairId]);
       setSelected([]);
       setWrong([]);
-      if (pairsFoundRef.current % PAIRS_PER_ROUND === 0) setRoundDone(true);
+      if (pairsFoundRef.current % PAIRS_PER_ROUND === 0) {
+        if (roundMistakesRef.current === 0) cleanRoundsRef.current += 1;
+        setRoundDone(true);
+      }
       return;
     }
     pairErrorRef.current = { ...pairErrorRef.current, [first.pairId]: true, [card.pairId]: true };
     mistakesRef.current += 1;
+    roundMistakesRef.current += 1;
     setTotalMistakes(mistakesRef.current);
     setResolving(true);
     setWrong([first.key, card.key]);
@@ -163,9 +184,10 @@ export function PairsGame() {
         title="Паралар"
         subtitle="«Паралар» значит «пары». Все карточки открыты — находите слово и его перевод."
         rules={[
-          'Четыре раунда, в каждом — 4 пары карточек (8 открытых карточек).',
+          'Четыре раунда, в каждом — 4 пары карточек (8 открытых карточек), порядок каждый раз перемешивается заново.',
           'Нажмите на слово, затем на его перевод: если пара верная, она засчитывается и становится неактивной.',
-          'За раунд дают 2 XP, каждая ошибка отнимает 1 XP. Ответы обновляют повторение слов.',
+          'За раунд дают 2 XP, раунд без единой ошибки приносит ещё +1 XP, а каждая ошибка отнимает 1 XP.',
+          'Ответы обновляют повторение слов. Время партии показывается в результатах.',
         ]}
         best={best ? `${best} из ${ROUNDS * PAIRS_PER_ROUND} пар` : undefined}
         onStart={start}
@@ -175,6 +197,7 @@ export function PairsGame() {
 
   if (phase === 'done') {
     const xp = summary?.xpGained ?? 0;
+    const time = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}`;
     return (
       <GameResultView
         emoji="🧩"
@@ -182,6 +205,7 @@ export function PairsGame() {
         stats={[
           { label: 'найдено пар', value: `${pairsFoundRef.current} из ${ROUNDS * PAIRS_PER_ROUND}` },
           { label: 'ошибок', value: `${totalMistakes}` },
+          { label: 'время', value: time },
           { label: 'новых XP', value: `${xp}` },
         ]}
         xpGained={xp}

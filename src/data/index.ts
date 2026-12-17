@@ -5,6 +5,7 @@ export * from './grammar';
 export * from './dialogues';
 export * from './readings';
 export * from './course';
+export * from './legal';
 export * from './achievements';
 
 import { DIALOGUES } from './dialogues';

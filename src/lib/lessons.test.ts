@@ -99,6 +99,20 @@ function validateStep(step: Step, spec: LessonSpec) {
       expect(step.phrase.cyr.trim(), where).not.toBe('');
       expect(step.phrase.ru.trim(), where).not.toBe('');
       expect(step.phrase.lat.trim().split(/\s+/).length, `${where}: мало слов`).toBeGreaterThanOrEqual(2);
+      // В наборе есть лишние слова-дистракторы, они не входят в само предложение.
+      expect(step.distractors.length, `${where}: нет дистракторов`).toBeGreaterThanOrEqual(3);
+      expect(new Set(step.distractors).size, `${where}: повторяются дистракторы`).toBe(step.distractors.length);
+      const phraseForms = new Set(
+        [...step.phrase.lat.split(/\s+/), ...step.phrase.cyr.split(/\s+/)].map((t) =>
+          t.toLowerCase().replace(/[.,!?;:«»"'()]/g, ''),
+        ),
+      );
+      for (const id of step.distractors) {
+        const w = WORD_MAP[id];
+        expect(w, `${where}: дистрактор ${id}`).toBeTruthy();
+        expect(phraseForms.has(w.lat.toLowerCase()), `${where}: дистрактор ${id} совпал со словом фразы`).toBe(false);
+        expect(phraseForms.has(w.cyr.toLowerCase()), `${where}: дистрактор ${id} совпал со словом фразы (кир.)`).toBe(false);
+      }
       break;
     }
     case 'dialogue':

@@ -16,6 +16,7 @@ import {
   wordsOfModule,
 } from '../data';
 import type { ChoiceItem, GrammarExample, GrammarTable, ModuleId, Phrase, Word } from '../data/types';
+import { normalizeAnswer, tokenizePhrase } from './answer';
 import { seededShuffle } from './random';
 
 // ── Типы шагов урока ────────────────────────────────────────────────────
@@ -67,6 +68,8 @@ export interface BuilderStep {
   kind: 'builder';
   id: string;
   phrase: Phrase;
+  /** Лишние слова-дистракторы (id слов), которые не входят в предложение. */
+  distractors: string[];
 }
 export interface DialogueStep {
   kind: 'dialogue';
@@ -196,6 +199,36 @@ function makeListen(word: Word, pool: readonly Word[], seed: string): ListenStep
   const distractors = pickDistractors(pool, word, 3, `${seed}:d`);
   const options = seededShuffle([word, ...distractors], `${seed}:o`).map((w) => w.ru);
   return { kind: 'listen', id: seed, wordId: word.id, options, answer: options.indexOf(word.ru) };
+}
+
+/** Подобрать лишние слова для сборки предложения: они не должны совпадать со словами фразы. */
+function pickBuilderDistractors(
+  phrase: Phrase,
+  pool: readonly Word[],
+  seed: string,
+  count: number,
+): string[] {
+  const used = new Set(
+    [...tokenizePhrase(phrase.lat), ...tokenizePhrase(phrase.cyr)].map((t) => normalizeAnswer(t)),
+  );
+  const candidates = [...pool, ...WORDS];
+  const chosen: string[] = [];
+  const seenForms = new Set<string>();
+  for (const w of seededShuffle(candidates, seed)) {
+    const lat = normalizeAnswer(w.lat);
+    const cyr = normalizeAnswer(w.cyr);
+    if (used.has(lat) || used.has(cyr) || seenForms.has(lat) || seenForms.has(cyr)) continue;
+    if (chosen.includes(w.id)) continue;
+    seenForms.add(lat);
+    seenForms.add(cyr);
+    chosen.push(w.id);
+    if (chosen.length >= count) break;
+  }
+  return chosen;
+}
+
+function makeBuilderStep(id: string, phrase: Phrase, pool: readonly Word[], seed: string): BuilderStep {
+  return { kind: 'builder', id, phrase, distractors: pickBuilderDistractors(phrase, pool, `${seed}:distractors`, 5) };
 }
 
 function quizById(id: string): ChoiceItem {
@@ -355,7 +388,9 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
     cycleTake(order, 31, 3).forEach((w, i) => steps.push(makeChoice(w, pool, `${prefix}:choice:${i}`, i % 2 === 0)));
     seededShuffle(PHRASES[moduleId], `${prefix}:phrases`)
       .slice(0, 3)
-      .forEach((phrase, i) => steps.push({ kind: 'builder', id: `${prefix}:builder:${i}`, phrase }));
+      .forEach((phrase, i) =>
+        steps.push(makeBuilderStep(`${prefix}:builder:${i}`, phrase, pool, `${prefix}:builder:${i}`)),
+      );
     steps.push({
       kind: 'match',
       id: `${prefix}:match`,
@@ -381,7 +416,9 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
     );
     seededShuffle(PHRASES[moduleId], `${prefix}:phrases`)
       .slice(0, 2)
-      .forEach((phrase, i) => steps.push({ kind: 'builder', id: `${prefix}:builder:${i}`, phrase }));
+      .forEach((phrase, i) =>
+        steps.push(makeBuilderStep(`${prefix}:builder:${i}`, phrase, pool, `${prefix}:builder:${i}`)),
+      );
     cycleTake(order, 4, 3).forEach((w, i) =>
       steps.push({ kind: 'flashcard', id: `${prefix}:card:${i}`, wordId: w.id }),
     );
@@ -411,7 +448,9 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
         .forEach((item, i) => steps.push({ kind: 'choice', id: `${prefix}:quiz:${i}`, item }));
       seededShuffle(PHRASES[moduleId], `${prefix}:phrases`)
         .slice(0, 2)
-        .forEach((phrase, i) => steps.push({ kind: 'builder', id: `${prefix}:builder:${i}`, phrase }));
+        .forEach((phrase, i) =>
+          steps.push(makeBuilderStep(`${prefix}:builder:${i}`, phrase, pool, `${prefix}:builder:${i}`)),
+        );
       cycleTake(order, 5, 4).forEach((w, i) => steps.push(makeListen(w, pool, `${prefix}:listen:${i}`)));
       steps.push({ kind: 'match', id: `${prefix}:match`, wordIds: cycleTake(order, 9, 5).map((w) => w.id) });
       cycleTake(order, 0, 3).forEach((w, i) =>

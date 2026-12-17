@@ -9,6 +9,8 @@ import {
   DIALOGUES,
   GRAMMAR,
   GRAMMAR_MAP,
+  LEGAL_DOCS,
+  LEGAL_DOC_IDS,
   MODULE_DIALOGUE,
   MODULE_MAP,
   MODULE_QUIZ,
@@ -87,8 +89,10 @@ describe('данные: алфавит', () => {
 });
 
 describe('данные: словарь', () => {
-  it('в словаре 342 слова, все id уникальны', () => {
-    expect(WORDS).toHaveLength(342);
+  it('в словаре 340 слов, все id уникальны', () => {
+    expect(WORDS).toHaveLength(340);
+    expect(WORDS.some((w) => w.id === 'peki' || w.id === 'vertolyot')).toBe(false);
+    expect(WORDS.some((w) => /пеки|вертолёт|вертолет/i.test(`${w.ru} ${w.cyr} ${w.lat}`))).toBe(false);
     const ids = WORDS.map((w) => w.id);
     expect(new Set(ids).size).toBe(WORDS.length);
     expect(Object.keys(WORD_MAP)).toHaveLength(WORDS.length);
@@ -201,6 +205,10 @@ describe('данные: модули и курс', () => {
     const ids = ALPHABET_QUIZ.map((q) => q.id);
     expect(new Set(ids).size).toBe(ids.length);
     ALPHABET_QUIZ.forEach((q) => expectChoiceValid(q, `elifbe: ${q.id}`));
+    // Вопросов про «носовое нг», «слитное дж» и похожие фонетические тонкости быть не должно.
+    for (const q of ALPHABET_QUIZ) {
+      expect(/носов|слитн|гортанн|нг\]|дж\]/i.test(q.question), `${q.id}: ${q.question}`).toBe(false);
+    }
     for (const wordId of ALPHABET_READING_WORDS) {
       expect(WORD_MAP[wordId], `слово для чтения ${wordId}`).toBeTruthy();
     }
@@ -300,6 +308,26 @@ describe('данные: диалоги и тексты', () => {
     for (const d of DIALOGUES) ids.push(...d.quiz.map((q) => q.id));
     for (const r of READINGS) ids.push(...r.questions.map((q) => q.id));
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('данные: правовые документы', () => {
+  it('три документа с непустыми разделами и уникальными id', () => {
+    expect(LEGAL_DOC_IDS).toEqual(['terms', 'privacy', 'consent']);
+    for (const id of LEGAL_DOC_IDS) {
+      const doc = LEGAL_DOCS[id];
+      expect(doc.id).toBe(id);
+      expect(doc.title.trim()).not.toBe('');
+      expect(doc.intro.trim()).not.toBe('');
+      expect(doc.version.trim()).not.toBe('');
+      expect(doc.updated.trim()).not.toBe('');
+      expect(doc.sections.length).toBeGreaterThanOrEqual(5);
+      for (const section of doc.sections) {
+        expect(section.heading.trim()).not.toBe('');
+        expect(section.paragraphs.length).toBeGreaterThan(0);
+        for (const p of section.paragraphs) expect(p.trim()).not.toBe('');
+      }
+    }
   });
 });
 

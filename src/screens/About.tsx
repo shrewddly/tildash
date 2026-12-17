@@ -60,8 +60,10 @@ export function AboutScreen() {
             рекламы, аналитики, трекеров и сторонних CDN.
           </li>
           <li>
-            <strong>Без регистрации.</strong> Прогресс хранится только в памяти браузера на вашем устройстве и никуда не
-            передаётся.
+            <strong>Аккаунт по желанию.</strong> Можно учиться без регистрации: прогресс хранится в памяти браузера на
+            вашем устройстве и никуда не передаётся. Аккаунт с электронной почтой и паролем тоже создаётся локально и
+            хранит свой прогресс отдельно — без серверов и синхронизации между устройствами. Пароль сохраняется только в
+            виде необратимого хеша.
           </li>
           <li>
             <strong>Без платежей.</strong> Все функции доступны бесплатно и без подписок.
@@ -96,6 +98,17 @@ export function AboutScreen() {
           носителем языка. Замеченные неточности можно исправить в исходном коде: весь контент лежит в папке{' '}
           <code>src/data</code>.
         </p>
+        <div className="settings-links">
+          <button type="button" className="btn btn-ghost btn-block" onClick={() => navigate('/legal/terms')}>
+            Пользовательское соглашение
+          </button>
+          <button type="button" className="btn btn-ghost btn-block" onClick={() => navigate('/legal/privacy')}>
+            Политика конфиденциальности
+          </button>
+          <button type="button" className="btn btn-ghost btn-block" onClick={() => navigate('/legal/consent')}>
+            Согласие на обработку персональных данных
+          </button>
+        </div>
         <div className="about-badges">
           <Pill tone="green">Без рекламы</Pill>
           <Pill tone="teal">Без аналитики</Pill>

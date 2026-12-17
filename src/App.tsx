@@ -3,6 +3,8 @@ import { AppShell } from './components/Layout';
 import { navigate, useRoute, type Route } from './lib/router';
 import { useStore } from './lib/store';
 import { AboutScreen } from './screens/About';
+import { AccountScreen } from './screens/Account';
+import { LegalScreen } from './screens/Legal';
 import { DialogueDetailScreen } from './screens/DialogueDetail';
 import { DialoguesScreen } from './screens/Dialogues';
 import { DictionaryScreen } from './screens/Dictionary';
@@ -38,6 +40,8 @@ function routeKey(route: Route): string {
       return `dialogue:${route.dialogueId}`;
     case 'readingDetail':
       return `reading:${route.readingId}`;
+    case 'legal':
+      return `legal:${route.docId}`;
     default:
       return route.name;
   }
@@ -87,6 +91,10 @@ function renderRoute(route: Route) {
       return <ProgressScreen />;
     case 'profile':
       return <ProfileScreen />;
+    case 'account':
+      return <AccountScreen />;
+    case 'legal':
+      return <LegalScreen docId={route.docId} />;
     case 'about':
       return <AboutScreen />;
     default:

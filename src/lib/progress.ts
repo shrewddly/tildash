@@ -138,11 +138,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 
 /** Загрузить прогресс из localStorage; при ошибке вернуть чистый профиль. */
-export function loadProgress(storage: StorageLike | null = safeStorage()): Progress {
+export function loadProgress(
+  storage: StorageLike | null = safeStorage(),
+  key: string = STORAGE_KEY,
+): Progress {
   const base = defaultProgress();
   if (!storage) return base;
   try {
-    const raw = storage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(key);
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<Progress> | null;
     if (!isRecord(parsed) || parsed.version !== PROGRESS_VERSION) return base;
@@ -177,10 +180,14 @@ export function loadProgress(storage: StorageLike | null = safeStorage()): Progr
   }
 }
 
-export function saveProgress(state: Progress, storage: StorageLike | null = safeStorage()): void {
+export function saveProgress(
+  state: Progress,
+  storage: StorageLike | null = safeStorage(),
+  key: string = STORAGE_KEY,
+): void {
   if (!storage) return;
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(state));
+    storage.setItem(key, JSON.stringify(state));
   } catch {
     // Хранилище может быть переполнено или недоступно — не роняем приложение.
   }
