@@ -23,6 +23,7 @@ import { todayKey } from '../lib/dates';
 import {
   generateLesson,
   generateReviewLesson,
+  getNextLesson,
   gradedSteps,
   isGradedStep,
   type LessonSpec,
@@ -274,9 +275,10 @@ function ResultScreen({
   dailyGoal: number;
   lessonTitle: string;
 }) {
-  const { summary, accuracy, correct, total, isReview, moduleId, bestCombo, baseXp, bonusXp, wordIds } = info;
+  const { summary, accuracy, correct, total, isReview, bestCombo, baseXp, bonusXp, wordIds } = info;
   const { state } = useStore();
   const script = state.script;
+  const nextLesson = getNextLesson(state.completedLessons);
   const words = wordIds.slice(0, 8).map(getWord).filter(Boolean);
   const goalMet = dayXp >= dailyGoal;
   const great = accuracy >= 80;
@@ -378,16 +380,34 @@ function ResultScreen({
       ) : null}
 
       <div className="result-actions">
-        <button type="button" className="btn btn-primary btn-block btn-lg" onClick={() => navigate('/path')}>
-          Продолжить путь
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-block"
-          onClick={() => navigate(isReview || !moduleId ? '/dictionary' : `/module/${moduleId}`)}
-        >
-          {isReview || !moduleId ? 'Открыть словарь' : 'К модулю'}
-        </button>
+        {nextLesson ? (
+          <>
+            <button
+              type="button"
+              className="btn btn-primary btn-block btn-lg"
+              onClick={() => navigate(`/lesson/${nextLesson.moduleId}/${nextLesson.lessonIndex}`)}
+            >
+              <span className="result-next-text">
+                <span>Следующий урок</span>
+                <span className="btn-cta-sub">
+                  {MODULE_MAP[nextLesson.moduleId].titleRu} · урок {nextLesson.lessonIndex + 1}
+                </span>
+              </span>
+            </button>
+            <button type="button" className="btn btn-ghost btn-block" onClick={() => navigate('/path')}>
+              В меню «Обучение»
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn btn-primary btn-block btn-lg" onClick={() => navigate('/path')}>
+              В меню «Обучение»
+            </button>
+            <button type="button" className="btn btn-ghost btn-block" onClick={() => navigate('/review')}>
+              Повторить слова
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

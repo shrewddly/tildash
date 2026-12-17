@@ -3047,26 +3047,6 @@
   border-color: rgba(255, 200, 87, 0.7);
 }
 
-.path-desc {
-  margin: 6px 2px 0;
-  color: var(--ink-soft);
-  font-size: 0.8rem;
-  line-height: 1.4;
-}
-
-.path-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin: 8px 2px 0;
-}
-
-.path-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
 /* ── Мини-игры в уроке ─────────────────────────────────────────────── */
 
 .lesson-game-head {
@@ -3107,119 +3087,6 @@
 }
 
 /* ── План дня, слово дня и этапы пути ──────────────────────────────── */
-
-.plan-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-}
-
-.plan-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.plan-title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 800;
-}
-
-.plan-count {
-  color: var(--ink-soft);
-  font-size: 0.78rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.plan-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.plan-row {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 11px;
-  border: 1.5px solid var(--line);
-  border-radius: 16px;
-  background: var(--card);
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.2s ease, background-color 0.2s ease;
-}
-
-.plan-row:active {
-  transform: scale(0.985);
-}
-
-.plan-row-static {
-  cursor: default;
-}
-
-.plan-row-static:active {
-  transform: none;
-}
-
-.plan-row.is-done {
-  background: var(--teal-soft);
-  border-color: transparent;
-}
-
-.plan-mark {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 11px;
-  background: var(--surface-2);
-  color: var(--ink-soft);
-  display: grid;
-  place-items: center;
-}
-
-.plan-row.is-done .plan-mark {
-  background: var(--teal);
-  color: var(--on-accent);
-}
-
-.plan-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.plan-label {
-  font-size: 0.88rem;
-  font-weight: 700;
-}
-
-.plan-sub {
-  color: var(--ink-soft);
-  font-size: 0.75rem;
-  line-height: 1.3;
-}
-
-.plan-status {
-  flex: none;
-  color: var(--ink-soft);
-  font-size: 0.76rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.plan-row.is-done .plan-status {
-  color: var(--teal-ink, var(--teal));
-}
 
 .word-day-card {
   display: flex;
@@ -3272,8 +3139,8 @@
 .path-stage-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 2px 2px 0;
+  gap: 8px;
+  padding: 4px 2px 0;
 }
 
 .path-stage-num {
@@ -3295,11 +3162,43 @@
   font-weight: 800;
 }
 
-.path-stage-sub {
-  margin: 1px 0 0;
+.path-module .progress {
+  width: 100%;
+  height: 6px;
+  margin-top: 5px;
+}
+
+.path-module .path-info {
+  gap: 1px;
+}
+
+.path-chevron {
+  flex: none;
+  display: grid;
+  place-items: center;
   color: var(--ink-soft);
-  font-size: 0.75rem;
-  line-height: 1.3;
+}
+
+.path-module.is-done .path-emoji {
+  background: var(--teal-soft);
+}
+
+.path-module:active {
+  transform: scale(0.985);
+}
+
+.result-next-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1.2;
+}
+
+.result-next-text .btn-cta-sub {
+  font-size: 0.76rem;
+  font-weight: 600;
+  opacity: 0.9;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3307,7 +3206,6 @@
   .settings-group-body,
   .settings-group-chevron,
   .settings-group-head,
-  .plan-row,
   .tf-card {
     transition: none;
     animation: none;
