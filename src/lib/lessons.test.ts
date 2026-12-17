@@ -25,6 +25,7 @@ import {
   getNextLesson,
   gradedSteps,
   isGradedStep,
+  isTypingWord,
   lessonCount,
   lessonKey,
   lessonMeta,
@@ -36,7 +37,7 @@ import {
 const letterIds = new Set(ALPHABET.map((l) => l.id));
 const dialogueIds = new Set(DIALOGUES.map((d) => d.id));
 const readingIds = new Set(READINGS.map((r) => r.id));
-const GAME_KINDS = ['flashcards', 'pairs', 'quiz', 'starfall'];
+const GAME_KINDS = ['flashcards', 'pairs', 'quiz', 'truefalse'];
 
 /** Все слова (id), которые оцениваются в шаге. */
 function gradedWordIds(step: Step): string[] {
@@ -45,6 +46,7 @@ function gradedWordIds(step: Step): string[] {
       return [step.wordId];
     case 'choice':
     case 'listen':
+    case 'typing':
       return step.wordId ? [step.wordId] : [];
     case 'match':
     case 'game':
@@ -105,6 +107,12 @@ function validateStep(step: Step, spec: LessonSpec) {
       expect(step.answer, where).toBeGreaterThanOrEqual(0);
       expect(step.answer, where).toBeLessThan(step.options.length);
       expect(step.options[step.answer], where).toBe(word.ru);
+      break;
+    }
+    case 'typing': {
+      const word = getWord(step.wordId);
+      expect(WORD_MAP[step.wordId], where).toBeTruthy();
+      expect(isTypingWord(word), `${where}: слово не подходит для письменного перевода`).toBe(true);
       break;
     }
     case 'match': {
@@ -214,7 +222,7 @@ describe('lessons: генерация уроков всех модулей', () 
         expect(graded.length, `${spec.id}: оцениваемых заданий`).toBeLessThanOrEqual(10);
         expect(graded).toEqual(spec.steps.filter(isGradedStep));
         for (const g of graded) {
-          expect(['flashcard', 'choice', 'listen', 'match', 'builder', 'game']).toContain(g.kind);
+          expect(['flashcard', 'choice', 'listen', 'typing', 'match', 'builder', 'game']).toContain(g.kind);
         }
 
         // Одна мини-игра на урок; игры не повторяются внутри урока.
@@ -246,6 +254,23 @@ describe('lessons: генерация уроков всех модулей', () 
         }
       }
       expect(kinds.size, `${mod.id}: разные мини-игры`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('в каждом обычном уроке есть письменный перевод, а слова для него подходят', () => {
+    for (const mod of MODULES) {
+      if (mod.id === 'elifbe') continue;
+      for (let i = 0; i < lessonCount(mod.id); i++) {
+        const spec = generateLesson(mod.id, i);
+        const typing = spec.steps.filter((s) => s.kind === 'typing');
+        expect(typing.length, `${spec.id}: письменный перевод`).toBeGreaterThanOrEqual(1);
+        for (const step of typing) {
+          if (step.kind !== 'typing') continue;
+          const word = getWord(step.wordId);
+          expect(isTypingWord(word), `${spec.id}: ${word.id}`).toBe(true);
+          expect(word.moduleId, `${spec.id}: слово не из модуля`).toBe(mod.id);
+        }
+      }
     }
   });
 

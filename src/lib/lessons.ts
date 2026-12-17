@@ -59,6 +59,12 @@ export interface ListenStep {
   options: string[];
   answer: number;
 }
+/** Письменный перевод: показано слово на крымскотатарском, нужно написать перевод по-русски. */
+export interface TypingStep {
+  kind: 'typing';
+  id: string;
+  wordId: string;
+}
 export interface MatchStep {
   kind: 'match';
   id: string;
@@ -71,7 +77,7 @@ export interface BuilderStep {
   /** Лишние слова-дистракторы (id слов), которые не входят в предложение. */
   distractors: string[];
 }
-export type LessonGameKind = 'flashcards' | 'pairs' | 'quiz' | 'starfall';
+export type LessonGameKind = 'flashcards' | 'pairs' | 'quiz' | 'truefalse';
 /** Мини-игра внутри урока: слова берутся из текущего модуля. */
 export interface GameStep {
   kind: 'game';
@@ -97,19 +103,28 @@ export type Step =
   | FlashcardStep
   | ChoiceStep
   | ListenStep
+  | TypingStep
   | MatchStep
   | BuilderStep
   | GameStep
   | DialogueStep
   | ReadingStep;
 
-export type GradedStep = FlashcardStep | ChoiceStep | ListenStep | MatchStep | BuilderStep | GameStep;
+export type GradedStep =
+  | FlashcardStep
+  | ChoiceStep
+  | ListenStep
+  | TypingStep
+  | MatchStep
+  | BuilderStep
+  | GameStep;
 
 export function isGradedStep(step: Step): step is GradedStep {
   return (
     step.kind === 'flashcard' ||
     step.kind === 'choice' ||
     step.kind === 'listen' ||
+    step.kind === 'typing' ||
     step.kind === 'match' ||
     step.kind === 'builder' ||
     step.kind === 'game'
@@ -179,7 +194,7 @@ const EXTRA_REGULAR_LESSONS = [
   { title: 'Чтение и перевод', subtitle: 'Узнаём слова в живом контексте' },
   { title: 'Тренировка памяти', subtitle: 'Карточки, пары и быстрый выбор' },
   { title: 'Повторение и смекалка', subtitle: 'Смешанные задания без повторов' },
-  { title: 'Слушаем и играем', subtitle: 'Аудирование и звёздная игра' },
+  { title: 'Слушаем и играем', subtitle: 'Аудирование и игра «Догърумы?»' },
 ];
 
 const ELIFBE_LESSONS = [
@@ -249,6 +264,14 @@ function makeChoice(word: Word, pool: readonly Word[], seed: string, reverse: bo
       explain: `${word.lat} (${word.cyr}) — ${word.ru}`,
     },
   };
+}
+
+/** Подходит ли слово для письменного перевода: короткий однозначный перевод без пояснений. */
+export function isTypingWord(word: Word): boolean {
+  const noNotes = !/[\/()…?!0-9]/.test(word.ru) && !word.ru.includes('…');
+  const singleLat = word.lat.trim().split(/\s+/).length === 1 && !word.lat.includes('…');
+  const singleCyr = word.cyr.trim().split(/\s+/).length === 1 && !word.cyr.includes('…');
+  return noNotes && singleLat && singleCyr && word.ru.trim().length > 0;
 }
 
 function makeListen(word: Word, pool: readonly Word[], seed: string): ListenStep {
@@ -485,7 +508,7 @@ function buildElifbeLesson(index: number): LessonSpec {
       wordIds: [...ALPHABET_READING_WORDS],
     });
     steps.push({ kind: 'match', id: `${prefix}:match`, wordIds: ['alma', 'balyq', 'qush', 'qar'] });
-    steps.push(makeGameStep(`${prefix}:game`, 'starfall', ['gol', 'deniz', 'jyldyz', 'at'].map(getWord)));
+    steps.push(makeGameStep(`${prefix}:game`, 'truefalse', ['gol', 'deniz', 'jyldyz', 'at', 'masa', 'baba'].map(getWord)));
     ['ev', 'on', 'ay'].forEach((id, i) =>
       steps.push(makeChoice(getWord(id), WORDS, `${prefix}:choice:${i}`, i % 2 === 1)),
     );
@@ -541,11 +564,11 @@ function buildElifbeLesson(index: number): LessonSpec {
 
 // ── Обычные модули ──────────────────────────────────────────────────────
 
-const GAME_ROTATION: LessonGameKind[] = ['flashcards', 'pairs', 'quiz', 'starfall'];
+const GAME_ROTATION: LessonGameKind[] = ['flashcards', 'pairs', 'quiz', 'truefalse'];
 
 function gradedTarget(moduleId: RegularModuleId, index: number): number {
   const base = 6 + ((index * 2 + MODULE_MAP[moduleId].order + hashString(moduleId)) % 5);
-  if (index === 2) return Math.max(8, base);
+  if (index === 2) return Math.max(9, base);
   if (index === 3 && (MODULE_DIALOGUE[moduleId] || MODULE_READING[moduleId])) return Math.max(8, base);
   return base;
 }
@@ -556,6 +579,7 @@ function wordIdsOfGraded(step: Step): string[] {
       return [step.wordId];
     case 'choice':
     case 'listen':
+    case 'typing':
       return step.wordId ? [step.wordId] : [];
     case 'match':
     case 'game':
@@ -661,6 +685,16 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
     if (gameStep.wordIds.length >= 4) add(gameStep);
   }
 
+  // Письменный перевод — обязательный шаг: первое подходящее слово, которое ещё не использовано.
+  let typingUsed = false;
+  const typingWord = [...individualWords, ...focus, ...order].find(
+    (w) => !usedWordIds.has(w.id) && isTypingWord(w),
+  );
+  if (typingWord) {
+    typingUsed = true;
+    add({ kind: 'typing', id: `${prefix}:typing`, wordId: typingWord.id });
+  }
+
   // Сборка фраз: в каждом уроке свои фразы, без восклицательных знаков.
   const phrases = lessonPhrases(moduleId, index, 2);
   let builderCursor = 0;
@@ -689,7 +723,8 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
       if (usedWordIds.has(w.id)) continue;
       const i = individualCount;
       individualCount += 1;
-      const kind = (index + i) % 3;
+      // Типы чередуются: карточка, выбор, аудирование и письменный перевод.
+      const kind = (index + i) % 4;
       if (kind === 0) {
         return {
           kind: 'flashcard',
@@ -699,7 +734,12 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
         };
       }
       if (kind === 1) return makeChoice(w, pool, `${prefix}:choice:${i}`, i % 2 === 1);
-      return makeListen(w, pool, `${prefix}:listen:${i}`);
+      if (kind === 2) return makeListen(w, pool, `${prefix}:listen:${i}`);
+      if (!typingUsed && isTypingWord(w)) {
+        typingUsed = true;
+        return { kind: 'typing', id: `${prefix}:typing:${i}`, wordId: w.id };
+      }
+      return makeChoice(w, pool, `${prefix}:choice:${i}`, i % 2 === 1);
     }
     return null;
   };
@@ -725,22 +765,17 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
     () => nextIndividual(),
     () => nextIndividual(),
     () => nextIndividual(),
+    () => nextIndividual(),
+    () => nextIndividual(),
   ];
   let candidateIndex = 0;
   while (graded.length < target) {
-    let next: GradedStep | null = null;
     if (candidateIndex < candidates.length) {
-      next = candidates[candidateIndex]();
+      const next = candidates[candidateIndex]();
       candidateIndex += 1;
-    } else {
-      next = nextFillerQuiz();
+      if (next) add(next);
+      continue;
     }
-    if (!next) break;
-    add(next);
-  }
-
-  // Если после наполнения остались вопросы модуля и место в уроке — добираем их.
-  while (graded.length < target) {
     const next = nextFillerQuiz();
     if (!next) break;
     add(next);

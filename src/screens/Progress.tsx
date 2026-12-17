@@ -12,7 +12,7 @@ const GAME_RECORDS: { id: string; title: string; emoji: string; suffix: string }
   { id: 'flashcards', title: 'Карточки', emoji: '🃏', suffix: 'из 6 слов' },
   { id: 'pairs', title: 'Паралар', emoji: '🧩', suffix: 'из 6 пар' },
   { id: 'quiz', title: 'Викторина', emoji: '🧠', suffix: 'из 6 ответов' },
-  { id: 'starfall', title: 'Жылдыз', emoji: '💫', suffix: 'звёзд' },
+  { id: 'truefalse', title: 'Догърумы?', emoji: '🎯', suffix: 'из 12 ответов' },
 ];
 
 export function ProgressScreen() {

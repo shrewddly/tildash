@@ -134,12 +134,12 @@ export const ACHIEVEMENTS: Achievement[] = [
     value: (s) => s.gameBest.quiz ?? 0,
   },
   {
-    id: 'star-10',
-    title: 'Звездолов',
-    description: 'Соберите все звёзды в мини-игре «Жылдыз»',
-    emoji: '💫',
-    target: 6,
-    value: (s) => s.gameBest.starfall ?? 0,
+    id: 'truefalse-12',
+    title: 'Зоркий глаз',
+    description: 'Ответьте верно на все утверждения в игре «Догърумы?»',
+    emoji: '🎯',
+    target: 12,
+    value: (s) => s.gameBest.truefalse ?? 0,
   },
   {
     id: 'lessons-40',

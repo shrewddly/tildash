@@ -14,7 +14,6 @@ import {
 
 const draft: SupportDraft = {
   name: 'Айше',
-  contact: 'aishe@example.com',
   topic: SUPPORT_TOPICS[0],
   message: 'Здравствуйте! В уроке про цвета не озвучивается слово.',
 };
@@ -30,11 +29,11 @@ describe('support: письмо в поддержку', () => {
     expect(link).not.toContain(' ');
   });
 
-  it('supportBody добавляет имя и контакт только если они указаны', () => {
+  it('supportBody добавляет имя только если оно указано', () => {
     expect(supportBody(draft)).toContain('Имя: Айше');
-    expect(supportBody(draft)).toContain('Для ответа: aishe@example.com');
-    const anon = supportBody({ ...draft, name: '', contact: '' });
+    const anon = supportBody({ ...draft, name: '' });
     expect(anon).toBe(draft.message);
+    expect(supportBody(draft)).not.toContain('Для ответа');
   });
 
   it('supportSubject подставляет тему или запасной вариант', () => {

@@ -8,7 +8,7 @@ import {
   type AlphabetLetter,
 } from '../data';
 import type { ChoiceItem, Dialogue, Reading, Script } from '../data/types';
-import { checkBuiltPhrase, tokenizePhrase } from '../lib/answer';
+import { answersEqual, checkBuiltPhrase, tokenizePhrase } from '../lib/answer';
 import { seededShuffle } from '../lib/random';
 import type { WordAnswer } from '../lib/progress';
 import { useStore } from '../lib/store';
@@ -22,6 +22,7 @@ import type {
   ListenStep,
   MatchStep,
   ReadingStep,
+  TypingStep,
   WordsStep,
 } from '../lib/lessons';
 import { IconCheck, IconRefresh, IconVolume, IconX } from './Icons';
@@ -437,6 +438,89 @@ export function ListenView({ step, onDone }: { step: ListenStep; onDone: Done })
           </Feedback>
           <NextButton
             onClick={() => onDone({ correct: isCorrect, answers: [{ wordId: step.wordId, correct: isCorrect }] })}
+          />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+// ── Письменный перевод ──────────────────────────────────────────────────
+
+export function TypingView({ step, onDone }: { step: TypingStep; onDone: Done }) {
+  const { state } = useStore();
+  const script = state.script;
+  const word = getWord(step.wordId);
+  const [value, setValue] = useState('');
+  const [checked, setChecked] = useState<boolean | null>(null);
+  const answered = checked !== null;
+
+  const check = () => {
+    if (answered || !value.trim()) return;
+    setChecked(answersEqual(value, word.ru));
+  };
+
+  return (
+    <div className="step-view">
+      <div className="step-heading step-center">
+        <div className="step-kicker">Письменный перевод</div>
+        <h2 className="step-title">Напишите перевод по-русски</h2>
+      </div>
+      <div className="card typing-card">
+        <div className="typing-word">{wordText(word, script)}</div>
+        <AudioButton text={word.pron} size="md" />
+        <div className="typing-pron">произносится «{word.pron}»</div>
+      </div>
+      <form
+        className="typing-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          check();
+        }}
+      >
+        <input
+          type="text"
+          className="text-input typing-input"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="Ваш перевод…"
+          aria-label="Перевод по-русски"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          disabled={answered}
+          maxLength={80}
+        />
+        {!answered ? (
+          <div className="typing-actions">
+            <button type="submit" className="btn btn-primary btn-block" disabled={!value.trim()}>
+              Проверить
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-block"
+              onClick={() => setChecked(false)}
+            >
+              Не помню
+            </button>
+          </div>
+        ) : null}
+      </form>
+      {answered ? (
+        <>
+          <Feedback ok={checked === true}>
+            <strong>{wordText(word, script)}</strong> [{word.pron}] — {word.ru}
+            {word.example ? (
+              <>
+                <br />
+                {script === 'lat' ? word.example.lat : word.example.cyr} — {word.example.ru}
+              </>
+            ) : null}
+          </Feedback>
+          <NextButton
+            onClick={() =>
+              onDone({ correct: checked === true, answers: [{ wordId: step.wordId, correct: checked === true }] })
+            }
           />
         </>
       ) : null}

@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { ScreenHeader } from '../components/ui';
-import { navigate } from '../lib/router';
 import {
   MAX_SUPPORT_MESSAGE,
   SUPPORT_TOPICS,
@@ -12,7 +11,6 @@ import {
 
 const EMPTY_DRAFT: SupportDraft = {
   name: '',
-  contact: '',
   topic: SUPPORT_TOPICS[0],
   message: '',
 };
@@ -79,32 +77,18 @@ export function SupportScreen() {
             </select>
           </label>
 
-          <div className="support-row">
-            <label className="field">
-              <span className="field-label">Как вас зовут (необязательно)</span>
-              <input
-                type="text"
-                className="text-input"
-                value={draft.name}
-                onChange={(e) => patch({ name: e.target.value })}
-                maxLength={60}
-                placeholder="Имя"
-                autoComplete="name"
-              />
-            </label>
-            <label className="field">
-              <span className="field-label">Контакт для ответа (необязательно)</span>
-              <input
-                type="text"
-                className="text-input"
-                value={draft.contact}
-                onChange={(e) => patch({ contact: e.target.value })}
-                maxLength={120}
-                placeholder="Почта или телефон"
-                autoComplete="email"
-              />
-            </label>
-          </div>
+          <label className="field">
+            <span className="field-label">Как вас зовут (необязательно)</span>
+            <input
+              type="text"
+              className="text-input"
+              value={draft.name}
+              onChange={(e) => patch({ name: e.target.value })}
+              maxLength={60}
+              placeholder="Имя"
+              autoComplete="name"
+            />
+          </label>
 
           <label className="field">
             <span className="field-label">Сообщение</span>
@@ -142,16 +126,9 @@ export function SupportScreen() {
           {sent ? (
             <div className="tip-box" role="status">
               Если почтовая программа не открылась, скопируйте текст письма и отправьте его с любого удобного адреса.
-              Мы ответим, если вы оставили контакт для связи.
             </div>
           ) : null}
         </form>
-
-        <div className="settings-links">
-          <button type="button" className="btn btn-ghost btn-block" onClick={() => navigate('/how-it-works')}>
-            Как это работает
-          </button>
-        </div>
       </section>
 
       <p className="screen-footnote">

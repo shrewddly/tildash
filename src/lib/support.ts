@@ -15,7 +15,6 @@ export const MAX_SUPPORT_MESSAGE = 2000;
 
 export interface SupportDraft {
   name: string;
-  contact: string;
   topic: string;
   message: string;
 }
@@ -27,10 +26,8 @@ export function supportSubject(draft: SupportDraft): string {
 
 export function supportBody(draft: SupportDraft): string {
   const lines: string[] = [draft.message.trim()];
-  const details: string[] = [];
-  if (draft.name.trim()) details.push(`Имя: ${draft.name.trim()}`);
-  if (draft.contact.trim()) details.push(`Для ответа: ${draft.contact.trim()}`);
-  if (details.length > 0) lines.push('', '—', ...details);
+  const name = draft.name.trim();
+  if (name) lines.push('', '—', `Имя: ${name}`);
   return lines.join('\n');
 }
 

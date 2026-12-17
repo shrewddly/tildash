@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { WORDS, getWord, wordText, type Script, type Word } from '../data';
 import type { WordAnswer } from '../lib/progress';
-import { pickOne, seededShuffle, shuffle } from '../lib/random';
-import { STAR_LANES, pickFreeLane, type LaneOccupant } from '../lib/starfall';
+import { seededShuffle, shuffle } from '../lib/random';
+import { buildTrueFalseStatements } from '../lib/truefalse';
 import { useStore } from '../lib/store';
 import type { GameStep, LessonGameKind } from '../lib/lessons';
-import { IconCheck, IconClock, IconHeart, IconStar, IconVolume, IconX } from './Icons';
+import { IconCheck, IconVolume, IconX } from './Icons';
 import { AudioButton } from './ui';
 import type { StepDonePayload } from './stepViews';
 
@@ -428,206 +428,74 @@ export function LessonQuizGame({ step, onDone }: { step: GameStep; onDone: Done 
   );
 }
 
-// ── Жылдыз в уроке ──────────────────────────────────────────────────────
+// ── «Догърумы?» в уроке ─────────────────────────────────────────────────
 
-const LESSON_STAR_TIME = 30;
-const LESSON_STAR_LIVES = 3;
-const LESSON_STAR_SPAWN_MS = 1050;
-const LESSON_STAR_FALL = 4.6;
-const STAR_POINTS = '50,3 63,33 96,36 71,58 79,92 50,74 21,92 29,58 4,36 37,33';
-const SPARK_COLORS = ['#FFC857', '#FFB84D', '#FFD97A', '#FFA94D', '#FFE08A'];
+const TRUE_FALSE_ADVANCE_MS = 1100;
 
-interface LessonStar {
-  key: string;
-  wordId: string;
-  lane: number;
-  x: number;
-  duration: number;
-  bornAt: number;
-  color: string;
-}
-
-export function LessonStarfallGame({ step, onDone }: { step: GameStep; onDone: Done }) {
+export function LessonTrueFalseGame({ step, onDone }: { step: GameStep; onDone: Done }) {
   const { state } = useStore();
   const script = state.script;
   const words = useMemo(() => step.wordIds.map(getWord).filter(Boolean), [step.wordIds]);
-  const [phase, setPhase] = useState<'intro' | 'play' | 'done'>('intro');
-  const [items, setItems] = useState<LessonStar[]>([]);
-  const [targetIndex, setTargetIndex] = useState(0);
-  const [score, setScore] = useState(0);
-  const [lives, setLives] = useState(LESSON_STAR_LIVES);
-  const [timeLeft, setTimeLeft] = useState(LESSON_STAR_TIME);
-  const [flash, setFlash] = useState<'ok' | 'bad' | null>(null);
-
-  const itemsRef = useRef<LessonStar[]>([]);
-  const targetIndexRef = useRef(0);
-  const livesRef = useRef(LESSON_STAR_LIVES);
-  const timeRef = useRef(LESSON_STAR_TIME);
-  const endedRef = useRef(false);
-  const spawnCountRef = useRef(0);
-  const targetSpawnedRef = useRef(false);
-  const answersRef = useRef<WordAnswer[]>([]);
-  const flashTimer = useRef<number | null>(null);
-  const finishedRef = useRef(false);
-
-  const finish = useCallback(
-    (completed: boolean) => {
-      if (finishedRef.current) return;
-      finishedRef.current = true;
-      endedRef.current = true;
-      setItems([]);
-      itemsRef.current = [];
-      setPhase('done');
-      // Сохраняем результат в состоянии шага, а onDone вызовем по кнопке «Далее».
-      finishRef.current = completed;
-    },
-    [],
+  const [seed] = useState(() => Math.random().toString(36).slice(2));
+  const statements = useMemo(
+    () => buildTrueFalseStatements(words, `${step.id}:${seed}`),
+    [words, seed, step.id],
   );
-  const finishRef = useRef(false);
+  const [phase, setPhase] = useState<'intro' | 'play' | 'done'>('intro');
+  const [index, setIndex] = useState(0);
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const [score, setScore] = useState(0);
+  const statsRef = useRef<Record<string, { total: number; correct: number }>>({});
+  const scoreRef = useRef(0);
+  const timerRef = useRef<number | null>(null);
 
   useEffect(
     () => () => {
-      if (flashTimer.current !== null) window.clearTimeout(flashTimer.current);
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     },
     [],
   );
 
-  const setStars = useCallback((updater: (prev: LessonStar[]) => LessonStar[]) => {
-    setItems((prev) => {
-      const next = updater(prev);
-      itemsRef.current = next;
-      return next;
-    });
-  }, []);
-
-  const flashFeedback = useCallback((kind: 'ok' | 'bad') => {
-    setFlash(kind);
-    if (flashTimer.current !== null) window.clearTimeout(flashTimer.current);
-    flashTimer.current = window.setTimeout(() => setFlash(null), 420);
-  }, []);
-
-  const loseLife = useCallback(() => {
-    if (endedRef.current) return;
-    livesRef.current = Math.max(0, livesRef.current - 1);
-    setLives(livesRef.current);
-    if (livesRef.current <= 0) finish(false);
-  }, [finish]);
-
-  const spawnStar = useCallback(() => {
-    if (endedRef.current || words.length === 0) return;
-    const now = performance.now();
-    const occupants: LaneOccupant[] = itemsRef.current.map((s) => ({
-      lane: s.lane,
-      progress: (now - s.bornAt) / 1000 / s.duration,
-    }));
-    const lane = pickFreeLane(occupants);
-    if (lane === null) return;
-    const target = words[targetIndexRef.current % words.length];
-    const spawnIdx = spawnCountRef.current;
-    spawnCountRef.current += 1;
-    const wantTarget = !targetSpawnedRef.current && (spawnIdx % 2 === 0 || itemsRef.current.length <= 1);
-    let word: Word;
-    if (wantTarget) {
-      word = target;
-      targetSpawnedRef.current = true;
-    } else {
-      const fallingIds = new Set(itemsRef.current.map((i) => i.wordId));
-      const candidates = words.filter((w) => w.id !== target.id && !fallingIds.has(w.id));
-      const pool = candidates.length > 0 ? candidates : words.filter((w) => w.id !== target.id);
-      word = pool.length > 0 ? pickOne(pool) : target;
-    }
-    const star: LessonStar = {
-      key: `${spawnIdx}:${word.id}`,
-      wordId: word.id,
-      lane,
-      x: STAR_LANES[lane],
-      duration: LESSON_STAR_FALL,
-      bornAt: now,
-      color: pickOne(SPARK_COLORS),
-    };
-    setStars((prev) => [...prev, star]);
-  }, [setStars, words]);
-
   const start = () => {
-    finishedRef.current = false;
-    endedRef.current = false;
-    targetIndexRef.current = 0;
-    livesRef.current = LESSON_STAR_LIVES;
-    timeRef.current = LESSON_STAR_TIME;
-    spawnCountRef.current = 0;
-    targetSpawnedRef.current = false;
-    answersRef.current = [];
-    setTargetIndex(0);
+    statsRef.current = {};
+    scoreRef.current = 0;
     setScore(0);
-    setLives(LESSON_STAR_LIVES);
-    setTimeLeft(LESSON_STAR_TIME);
-    setFlash(null);
-    setItems([]);
-    itemsRef.current = [];
+    setIndex(0);
+    setChosen(null);
     setPhase('play');
   };
 
-  useEffect(() => {
-    if (phase !== 'play') return;
-    const spawnTimer = window.setInterval(spawnStar, LESSON_STAR_SPAWN_MS);
-    const clock = window.setInterval(() => {
-      timeRef.current -= 1;
-      setTimeLeft(Math.max(0, timeRef.current));
-      if (timeRef.current <= 0) finish(false);
-    }, 1000);
-    return () => {
-      window.clearInterval(spawnTimer);
-      window.clearInterval(clock);
+  const statement = statements[index];
+
+  const answer = (value: boolean) => {
+    if (chosen !== null || !statement) return;
+    const right = value === statement.isTrue;
+    setChosen(value);
+    const prev = statsRef.current[statement.wordId] ?? { total: 0, correct: 0 };
+    statsRef.current[statement.wordId] = {
+      total: prev.total + 1,
+      correct: prev.correct + (right ? 1 : 0),
     };
-  }, [phase, spawnStar, finish]);
-
-  const advanceTarget = useCallback(() => {
-    const next = targetIndexRef.current + 1;
-    targetIndexRef.current = next;
-    targetSpawnedRef.current = false;
-    if (next >= words.length) {
-      finish(true);
-    } else {
-      setTargetIndex(next);
+    if (right) {
+      scoreRef.current += 1;
+      setScore(scoreRef.current);
     }
-  }, [finish, words.length]);
-
-  const tapStar = (item: LessonStar) => {
-    if (endedRef.current || phase !== 'play') return;
-    setStars((prev) => prev.filter((s) => s.key !== item.key));
-    const target = words[targetIndexRef.current % Math.max(1, words.length)];
-    if (target && item.wordId === target.id) {
-      answersRef.current = [...answersRef.current, { wordId: item.wordId, correct: true }];
-      setScore((s) => s + 1);
-      flashFeedback('ok');
-      advanceTarget();
-    } else {
-      answersRef.current = [...answersRef.current, { wordId: item.wordId, correct: false }];
-      flashFeedback('bad');
-      loseLife();
-    }
-  };
-
-  const onFall = (item: LessonStar) => {
-    if (endedRef.current || phase !== 'play') return;
-    setStars((prev) => prev.filter((s) => s.key !== item.key));
-    const target = words[targetIndexRef.current % Math.max(1, words.length)];
-    if (target && item.wordId === target.id) {
-      targetSpawnedRef.current = false;
-      flashFeedback('bad');
-      loseLife();
-    }
+    timerRef.current = window.setTimeout(() => {
+      setChosen(null);
+      if (index + 1 < statements.length) setIndex(index + 1);
+      else setPhase('done');
+    }, TRUE_FALSE_ADVANCE_MS);
   };
 
   if (phase === 'intro') {
     return (
       <div className="step-view">
         <div className="step-heading step-center">
-          <div className="step-kicker">Мини-игра · Жылдыз</div>
-          <h2 className="step-title">Ловите звёзды со словами</h2>
+          <div className="step-kicker">Мини-игра · Догърумы?</div>
+          <h2 className="step-title">Верно или нет?</h2>
           <p className="step-hint">
-            Найдите перевод слова из подсказки среди падающих звёзд. Звёзды не перекрывают друг друга. Три жизни и 30
-            секунд.
+            Показано слово и один перевод. Решите, правильная ли это пара. Утверждений {statements.length}, без
+            таймера и жизней — не спешите и выбирайте внимательно.
           </p>
         </div>
         <button type="button" className="btn btn-primary btn-block btn-lg" onClick={start}>
@@ -638,74 +506,78 @@ export function LessonStarfallGame({ step, onDone }: { step: GameStep; onDone: D
   }
 
   if (phase === 'done') {
-    const ok = finishRef.current;
-    const collected = answersRef.current.filter((a) => a.correct).length;
+    const total = statements.length;
+    const ok = scoreRef.current === total && total > 0;
+    const answers: WordAnswer[] = words.map((w) => {
+      const st = statsRef.current[w.id];
+      return { wordId: w.id, correct: !!st && st.total > 0 && st.correct === st.total };
+    });
     return (
       <GameStepFinish
         ok={ok}
-        title={ok ? 'Все звёзды собраны!' : `Собрано звёзд: ${score} из ${words.length}`}
+        title={ok ? 'Ни одной ошибки!' : `Верных ответов: ${scoreRef.current} из ${total}`}
         onNext={() =>
           onDone({
             correct: ok,
-            answers: answersRef.current,
-            game: { gameId: 'starfall', score: collected },
+            answers,
+            game: { gameId: 'truefalse', score: scoreRef.current },
           })
         }
       >
-        Мини-игра «Жылдыз» тренирует слова этого модуля.
+        Мини-игра «Догърумы?» тренирует слова этого модуля.
       </GameStepFinish>
     );
   }
 
-  const target = words[targetIndex % Math.max(1, words.length)];
+  if (!statement) return null;
+  const word = getWord(statement.wordId);
+  const answered = chosen !== null;
+  const isRight = answered && chosen === statement.isTrue;
 
   return (
-    <div className="step-view lesson-star-step">
-      <div className="star-hud lesson-star-hud">
-        <span className="hud-chip hud-hearts" aria-label={`Жизни: ${lives} из ${LESSON_STAR_LIVES}`}>
-          {Array.from({ length: LESSON_STAR_LIVES }, (_, i) => (
-            <IconHeart key={i} size={16} filled={i < lives} className={i < lives ? 'heart-on' : 'heart-off'} />
-          ))}
-        </span>
-        <span className="hud-chip">
-          <IconClock size={15} /> {timeLeft} с
-        </span>
-        <span className="hud-chip">
-          <IconStar size={14} /> {score}/{words.length}
-        </span>
-      </div>
-      {target ? (
-        <div className={`star-target ${flash === 'ok' ? 'is-ok' : flash === 'bad' ? 'is-bad' : ''}`}>
-          <span className="star-target-label">Найди слово:</span>
-          <strong className="star-target-word">{target.ru}</strong>
+    <div className="step-view">
+      <GameProgress label="Мини-игра · Догърумы?" current={index} total={statements.length} />
+      <div className={`tf-card ${answered ? (isRight ? 'is-ok' : 'is-bad') : ''}`}>
+        <div className="step-kicker">Слово</div>
+        <div className="tf-word">{wordText(word, script)}</div>
+        <AudioButton text={word.pron} size="sm" />
+        <div className="tf-arrow" aria-hidden="true">
+          ↓
         </div>
-      ) : null}
-      <div className="starfield lesson-starfield" aria-label="Игровое поле">
-        {items.map((item) => {
-          const word = getWord(item.wordId);
-          return (
-            <button
-              key={item.key}
-              type="button"
-              className="star-item"
-              style={
-                {
-                  left: `${item.x}%`,
-                  animationDuration: `${item.duration}s`,
-                } as CSSProperties
-              }
-              onClick={() => tapStar(item)}
-              onAnimationEnd={() => onFall(item)}
-              aria-label={wordText(word, script)}
-            >
-              <svg viewBox="0 0 100 100" className="star-shape" aria-hidden="true">
-                <polygon points={STAR_POINTS} fill={item.color} stroke="#E0A100" strokeWidth="3" strokeLinejoin="round" />
-              </svg>
-              <span className="star-word">{wordText(word, script)}</span>
-            </button>
-          );
-        })}
+        <div className="step-kicker">Перевод</div>
+        <div className="tf-translation">{statement.shownRu}</div>
       </div>
+      {answered ? (
+        <div className={`feedback ${isRight ? 'feedback-ok' : 'feedback-no'}`} role="status">
+          <div className="feedback-title">
+            {isRight ? <IconCheck size={18} /> : <IconX size={18} />}
+            {isRight ? 'Верно!' : 'Не совсем'}
+          </div>
+          <div className="feedback-text">
+            {statement.isTrue ? (
+              <>
+                <strong>{wordText(word, script)}</strong> — {word.ru}
+              </>
+            ) : (
+              <>
+                У слова <strong>{wordText(word, script)}</strong> перевод — {word.ru}
+              </>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="tf-actions">
+          <button type="button" className="btn btn-teal btn-lg" onClick={() => answer(true)}>
+            <IconCheck size={20} /> Верно
+          </button>
+          <button type="button" className="btn btn-soft-danger btn-lg" onClick={() => answer(false)}>
+            <IconX size={20} /> Неверно
+          </button>
+        </div>
+      )}
+      <p className="tf-score" aria-live="polite">
+        Верных ответов: {score} из {index + (answered ? 1 : 0)}
+      </p>
     </div>
   );
 }
@@ -719,7 +591,8 @@ export function GameStepView({ step, onDone }: { step: GameStep; onDone: Done })
       return <LessonPairsGame key={step.id} step={step} onDone={onDone} />;
     case 'quiz':
       return <LessonQuizGame key={step.id} step={step} onDone={onDone} />;
-    case 'starfall':
-      return <LessonStarfallGame key={step.id} step={step} onDone={onDone} />;
+    case 'truefalse':
+      return <LessonTrueFalseGame key={step.id} step={step} onDone={onDone} />;
   }
 }
+

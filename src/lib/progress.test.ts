@@ -554,10 +554,10 @@ describe('progress: повторение и игры', () => {
     expect(g.xpGained).toBe(0);
     expect(g.state.gameBest.pairs).toBe(2);
 
-    const g2 = applyGameResult(onboarded(), { gameId: 'starfall', xp: 12.6, score: 5.5, answers: [] }, day(2026, 12, 16));
+    const g2 = applyGameResult(onboarded(), { gameId: 'truefalse', xp: 12.6, score: 5.5, answers: [] }, day(2026, 12, 16));
     expect(g2.xpGained).toBe(13);
     expect(g2.state.xp).toBe(13);
-    expect(g2.state.gameBest.starfall).toBe(6);
+    expect(g2.state.gameBest.truefalse).toBe(6);
   });
 
   it('все достижения имеют уникальные id и согласованы с целями', () => {

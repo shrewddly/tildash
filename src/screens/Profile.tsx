@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { MODULES, WORDS } from '../data';
 import { IconCheck, IconDownload, IconInfo, IconRefresh, IconVolume } from '../components/Icons';
 import { ConfirmDialog, ScreenHeader } from '../components/ui';
@@ -49,30 +49,33 @@ function isIOS(): boolean {
 function SettingsGroup({
   title,
   hint,
-  defaultOpen = false,
   children,
 }: {
   title: string;
   hint?: string;
-  defaultOpen?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
   return (
-    <details
-      className="card settings-group"
-      open={open}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-    >
-      <summary className="settings-group-head">
+    <section className={`card settings-group ${open ? 'is-open' : ''}`}>
+      <button
+        type="button"
+        className="settings-group-head"
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={() => setOpen((v) => !v)}
+      >
         <span className="settings-group-title">{title}</span>
         {hint ? <span className="settings-group-hint">{hint}</span> : null}
         <span className="settings-group-chevron" aria-hidden="true">
           ▾
         </span>
-      </summary>
-      <div className="settings-group-body">{children}</div>
-    </details>
+      </button>
+      <div className="settings-group-collapse" id={bodyId} aria-hidden={!open} inert={!open}>
+        <div className="settings-group-body">{children}</div>
+      </div>
+    </section>
   );
 }
 
@@ -209,7 +212,7 @@ export function ProfileScreen() {
         </div>
       </div>
 
-      <SettingsGroup title="Профиль и аккаунт" hint={account ? account.email : 'гостевой режим'} defaultOpen>
+      <SettingsGroup title="Профиль и аккаунт" hint={account ? account.email : 'гостевой режим'}>
         <div className="account-banner-row">
           <div className="account-avatar" aria-hidden="true">
             {state.avatar ? (
@@ -505,7 +508,7 @@ export function ProfileScreen() {
         </div>
       </SettingsGroup>
 
-      <SettingsGroup title="Приложение и данные" hint={installed ? 'установлено' : 'установка, память'} defaultOpen={false}>
+      <SettingsGroup title="Приложение и данные" hint={installed ? 'установлено' : 'установка, память'}>
         <div className="settings-block">
           <h3 className="settings-subtitle">Установить как приложение</h3>
           {installed ? (

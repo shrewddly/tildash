@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MODULE_MAP } from '../data';
+import { MODULE_MAP, getWord, wordText } from '../data';
 import type { ModuleId } from '../data/types';
 import { Mascot } from '../components/Mascot';
 import { GameStepView } from '../components/gameSteps';
@@ -13,6 +13,7 @@ import {
   ListenView,
   MatchView,
   ReadingView,
+  TypingView,
   WordsView,
   type StepDonePayload,
 } from '../components/stepViews';
@@ -44,6 +45,10 @@ interface FinishInfo {
   isReview: boolean;
   moduleId?: ModuleId;
   title: string;
+  bestCombo: number;
+  baseXp: number;
+  bonusXp: number;
+  wordIds: string[];
 }
 
 function isGradedKind(step: Step): boolean {
@@ -64,6 +69,8 @@ function StepBody({ step, spec, onDone }: { step: Step; spec: LessonSpec; onDone
       return <ChoiceView step={step} onDone={onDone} />;
     case 'listen':
       return <ListenView step={step} onDone={onDone} />;
+    case 'typing':
+      return <TypingView step={step} onDone={onDone} />;
     case 'match':
       return <MatchView step={step} onDone={onDone} />;
     case 'builder':
@@ -90,6 +97,9 @@ export function LessonScreen(props: LessonProps) {
   const [stepIndex, setStepIndex] = useState(0);
   const [finish, setFinish] = useState<FinishInfo | null>(null);
   const [confirmExit, setConfirmExit] = useState(false);
+  const [combo, setCombo] = useState(0);
+  const comboRef = useRef(0);
+  const bestComboRef = useRef(0);
   const resultsRef = useRef<Record<string, boolean>>({});
   const answersRef = useRef<WordAnswer[]>([]);
   const gamesRef = useRef<{ gameId: string; score: number }[]>([]);
@@ -129,7 +139,16 @@ export function LessonScreen(props: LessonProps) {
 
   const handleDone = (payload?: StepDonePayload) => {
     if (isGradedKind(step)) {
-      resultsRef.current = { ...resultsRef.current, [step.id]: payload?.correct === true };
+      const ok = payload?.correct === true;
+      resultsRef.current = { ...resultsRef.current, [step.id]: ok };
+      if (ok) {
+        comboRef.current += 1;
+        bestComboRef.current = Math.max(bestComboRef.current, comboRef.current);
+        setCombo(comboRef.current);
+      } else {
+        comboRef.current = 0;
+        setCombo(0);
+      }
     }
     if (payload?.answers && payload.answers.length > 0) {
       answersRef.current = [...answersRef.current, ...payload.answers];
@@ -147,10 +166,23 @@ export function LessonScreen(props: LessonProps) {
     const correct = graded.filter((g) => resultsRef.current[g.id]).length;
     const mistakes = total - correct;
     const accuracy = total > 0 ? Math.round((correct / total) * 100) : 100;
+    const wordIds = Array.from(new Set(answersRef.current.map((a) => a.wordId)));
+    const bestCombo = bestComboRef.current;
 
     if (props.mode === 'review') {
       const summary = finishReview({ correct, total, mistakes, answers: answersRef.current });
-      setFinish({ summary, correct, total, accuracy, isReview: true, title: 'Повторение слов' });
+      setFinish({
+        summary,
+        correct,
+        total,
+        accuracy,
+        isReview: true,
+        title: 'Повторение слов',
+        bestCombo,
+        baseXp: 5,
+        bonusXp: 2 * correct,
+        wordIds,
+      });
     } else {
       const summary = finishLesson({
         moduleId: props.moduleId,
@@ -161,6 +193,7 @@ export function LessonScreen(props: LessonProps) {
         answers: answersRef.current,
         games: gamesRef.current,
       });
+      const first = summary.firstCompletion;
       setFinish({
         summary,
         correct,
@@ -169,6 +202,10 @@ export function LessonScreen(props: LessonProps) {
         isReview: false,
         moduleId: props.moduleId,
         title: `${MODULE_MAP[props.moduleId].titleRu} · урок ${props.lessonIndex + 1}`,
+        bestCombo,
+        baseXp: first ? 10 : 5,
+        bonusXp: (first ? 2 : 1) * correct,
+        wordIds,
       });
     }
   };
@@ -201,6 +238,11 @@ export function LessonScreen(props: LessonProps) {
       <div className="lesson-meta">
         <span className="lesson-module-tag">{props.mode === 'review' ? 'Повторение' : MODULE_MAP[props.moduleId].titleRu}</span>
         <span className="lesson-name">{spec.title}</span>
+        {combo >= 2 ? (
+          <span key={combo} className="lesson-combo" aria-live="polite">
+            <IconFlame size={14} /> Серия {combo}
+          </span>
+        ) : null}
       </div>
 
       <div className="lesson-stage" key={step.id}>
@@ -232,7 +274,10 @@ function ResultScreen({
   dailyGoal: number;
   lessonTitle: string;
 }) {
-  const { summary, accuracy, correct, total, isReview, moduleId } = info;
+  const { summary, accuracy, correct, total, isReview, moduleId, bestCombo, baseXp, bonusXp, wordIds } = info;
+  const { state } = useStore();
+  const script = state.script;
+  const words = wordIds.slice(0, 8).map(getWord).filter(Boolean);
   const goalMet = dayXp >= dailyGoal;
   const great = accuracy >= 80;
   const unlocked = summary.unlocked;
@@ -252,6 +297,11 @@ function ResultScreen({
         <IconStar size={26} />
         <span>+{summary.xpGained} XP</span>
       </div>
+      <p className="result-xp-breakdown">
+        {baseXp > 0 && bonusXp > 0
+          ? `${baseXp} XP за ${isReview ? 'тренировку' : 'урок'} + ${bonusXp} XP за задания без ошибок`
+          : `${baseXp} XP за ${isReview ? 'тренировку' : 'урок'}`}
+      </p>
 
       <div className="result-stats">
         <div className="stat-box">
@@ -270,7 +320,29 @@ function ResultScreen({
           </div>
           <div className="stat-label">XP за сегодня</div>
         </div>
+        {bestCombo >= 2 ? (
+          <div className="stat-box stat-box-combo">
+            <div className="stat-value">
+              <IconFlame size={18} /> {bestCombo}
+            </div>
+            <div className="stat-label">лучшая серия</div>
+          </div>
+        ) : null}
       </div>
+
+      {words.length > 0 ? (
+        <div className="result-words">
+          <h2 className="section-title">Слова {isReview ? 'повторения' : 'урока'}</h2>
+          <ul className="result-word-list">
+            {words.map((w) => (
+              <li key={w.id} className="result-word">
+                <strong>{wordText(w, script)}</strong>
+                <span>{w.ru}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {goalMet ? (
         <div className="goal-banner">
