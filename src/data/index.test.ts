@@ -8,6 +8,8 @@ import {
   CONSONANTS,
   DIALOGUES,
   GRAMMAR,
+  GRAMMAR_EXERCISE_MAP,
+  GRAMMAR_EXERCISES,
   GRAMMAR_MAP,
   LEGAL_DOCS,
   LEGAL_DOC_IDS,
@@ -29,6 +31,7 @@ import {
   textOf,
   wordText,
   wordsOfModule,
+  exercisesForTopic,
 } from './index';
 import type { ChoiceItem } from './types';
 
@@ -150,6 +153,22 @@ describe('данные: словарь', () => {
       expect(/[A-Za-z]/.test(w.cyr), `${w.id}: латиница в кириллице — ${w.cyr}`).toBe(false);
     }
   });
+
+  it('у 192 новых слов (модули 17–28) есть пример и заметка, без смешения алфавитов', () => {
+    const extraModules = new Set(MODULES.filter((m) => m.order >= 17).map((m) => m.id));
+    const extra = WORDS.filter((w) => extraModules.has(w.moduleId));
+    expect(extra).toHaveLength(192);
+    for (const w of extra) {
+      expect(w.note?.trim(), `${w.id}: note`).toBeTruthy();
+      expect(w.example?.lat.trim(), `${w.id}: example lat`).toBeTruthy();
+      expect(w.example?.cyr.trim(), `${w.id}: example cyr`).toBeTruthy();
+      expect(w.example?.ru.trim(), `${w.id}: example ru`).toBeTruthy();
+      expect(/[А-Яа-яЁё]/.test(w.lat), `${w.id}: кириллица в латинице — ${w.lat}`).toBe(false);
+      expect(/[А-Яа-яЁё]/.test(w.example!.lat), `${w.id}: кириллица в примере — ${w.example!.lat}`).toBe(false);
+      expect(/[A-Za-z]/.test(w.cyr), `${w.id}: латиница в кириллице — ${w.cyr}`).toBe(false);
+      expect(/[A-Za-z]/.test(w.example!.cyr), `${w.id}: латиница в примере — ${w.example!.cyr}`).toBe(false);
+    }
+  });
 });
 
 describe('данные: модули и курс', () => {
@@ -246,6 +265,36 @@ describe('данные: грамматика', () => {
     expect(getGrammar(GRAMMAR[0].id)).toBe(GRAMMAR[0]);
     expect(() => getGrammar('нет')).toThrow();
   });
+
+  it('67 грамматических тренажёров по всем 20 темам: пропуск, уникальные варианты, верный ответ', () => {
+    expect(GRAMMAR_EXERCISES).toHaveLength(67);
+    const ids = GRAMMAR_EXERCISES.map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const topic of GRAMMAR) {
+      const list = exercisesForTopic(topic.id);
+      expect(list.length, `${topic.id}: упражнения`).toBeGreaterThanOrEqual(3);
+    }
+    for (const ex of GRAMMAR_EXERCISES) {
+      expect(GRAMMAR_MAP[ex.topicId], `${ex.id}: тема ${ex.topicId}`).toBeTruthy();
+      expect(GRAMMAR_EXERCISE_MAP[ex.id]).toBe(ex);
+      expect(ex.prompt.trim(), `${ex.id}: prompt`).not.toBe('');
+      expect(ex.sentence.lat, `${ex.id}: пропуск в латинице`).toContain('___');
+      expect(ex.sentence.cyr, `${ex.id}: пропуск в кириллице`).toContain('___');
+      expect(ex.options.length, `${ex.id}: варианты`).toBeGreaterThanOrEqual(2);
+      expect(ex.answer, `${ex.id}: answer`).toBeGreaterThanOrEqual(0);
+      expect(ex.answer, `${ex.id}: answer`).toBeLessThan(ex.options.length);
+      const lat = ex.options.map((o) => o.lat);
+      const cyr = ex.options.map((o) => o.cyr);
+      expect(new Set(lat).size, `${ex.id}: одинаковые варианты (лат.)`).toBe(lat.length);
+      expect(new Set(cyr).size, `${ex.id}: одинаковые варианты (кир.)`).toBe(cyr.length);
+      for (const option of ex.options) {
+        expect(option.lat.trim(), `${ex.id}: option lat`).not.toBe('');
+        expect(option.cyr.trim(), `${ex.id}: option cyr`).not.toBe('');
+        expect(/[А-Яа-яЁё]/.test(option.lat), `${ex.id}: кириллица в латинице — ${option.lat}`).toBe(false);
+        expect(/[A-Za-z]/.test(option.cyr), `${ex.id}: латиница в кириллице — ${option.cyr}`).toBe(false);
+      }
+    }
+  });
 });
 
 describe('данные: диалоги и тексты', () => {
@@ -332,8 +381,8 @@ describe('данные: правовые документы', () => {
 });
 
 describe('данные: достижения', () => {
-  it('30 достижений, map согласован', () => {
-    expect(ACHIEVEMENTS).toHaveLength(30);
+  it('38 достижений, map согласован', () => {
+    expect(ACHIEVEMENTS).toHaveLength(38);
     for (const a of ACHIEVEMENTS) {
       expect(ACHIEVEMENT_MAP[a.id]).toBe(a);
       expect(a.emoji.trim(), a.id).not.toBe('');

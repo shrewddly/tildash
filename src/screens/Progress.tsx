@@ -1,11 +1,13 @@
-import { ACHIEVEMENTS, WORDS } from '../data';
-import { IconFlame, IconStar, IconTrophy } from '../components/Icons';
+import type { CSSProperties } from 'react';
+import { ACHIEVEMENTS, MODULES, WORDS } from '../data';
+import { IconChevronRight, IconFlame, IconStar, IconTrophy } from '../components/Icons';
 import { Mascot } from '../components/Mascot';
 import { ProgressBar, Ring, ScreenHeader } from '../components/ui';
 import { formatDayMonth, lastNDays, todayKey, weekdayShort } from '../lib/dates';
 import { percent, pluralDays } from '../lib/format';
 import { totalLessonCount } from '../lib/lessons';
-import { currentStreak, levelInfo, todayXp } from '../lib/progress';
+import { currentStreak, levelInfo, moduleProgress, todayXp } from '../lib/progress';
+import { navigate } from '../lib/router';
 import { useStore } from '../lib/store';
 
 const GAME_RECORDS: { id: string; title: string; emoji: string; suffix: string }[] = [
@@ -31,6 +33,9 @@ export function ProgressScreen() {
   const unlockedCount = ACHIEVEMENTS.filter((a) => state.achievements[a.id]).length;
   const playedAnyGame = state.gamesPlayed > 0;
   const totalLessons = totalLessonCount();
+  const modules = moduleProgress(state);
+  const studiedModules = modules.filter((m) => m.total > 0 || m.lessons > 0 || m.wordsLearned > 0);
+  const weakModules = studiedModules.filter((m) => m.weak);
 
   const heatLevel = (xp: number): number => {
     if (xp <= 0) return 0;
@@ -124,6 +129,70 @@ export function ProgressScreen() {
           <span className="stat-card-value">{stats.gamesPlayed}</span>
           <span className="stat-card-label">мини-игр в уроках</span>
         </div>
+      </section>
+
+      <section className="section module-progress-section">
+        <div className="section-head">
+          <h2 className="section-title">Прогресс по модулям</h2>
+          <span className="section-note">
+            {studiedModules.length} из {MODULES.length} модулей
+          </span>
+        </div>
+        {studiedModules.length === 0 ? (
+          <div className="empty-state empty-state-soft">
+            <Mascot mood="thinking" size={110} />
+            <p>Пройдите первый урок — и здесь появится история: точность ответов, выученные слова и темы, которые стоит повторить.</p>
+          </div>
+        ) : (
+          <>
+            {weakModules.length > 0 ? (
+              <div className="weak-banner" role="status">
+                <strong>Слабые темы:</strong> {weakModules.map((m) => m.titleRu).join(', ')}. Точность ниже 70% — стоит повторить уроки модуля или потренироваться в «Свободной практике».
+              </div>
+            ) : (
+              <p className="module-progress-hint">Слабых тем пока нет: точность по изученным модулям не ниже 70%.</p>
+            )}
+            <ul className="module-progress-list card">
+              {studiedModules.map((m) => (
+                <li key={m.moduleId}>
+                  <button
+                    type="button"
+                    className={`module-progress-row ${m.weak ? 'is-weak' : ''}`}
+                    style={{ '--accent': m.color } as CSSProperties}
+                    onClick={() => navigate(`/module/${m.moduleId}`)}
+                  >
+                    <span className="module-progress-emoji" aria-hidden="true">
+                      {m.emoji}
+                    </span>
+                    <span className="module-progress-info">
+                      <span className="module-progress-top">
+                        <strong>{m.titleRu}</strong>
+                        {m.weak ? <span className="weak-badge">слабая тема</span> : null}
+                      </span>
+                      <span className="module-progress-meta">
+                        {m.accuracy !== null
+                          ? `Точность ${m.accuracy}% · ${m.correct} из ${m.total} ответов`
+                          : 'Точность появится после первых заданий'}
+                      </span>
+                      <span className="module-progress-meta">
+                        {m.lessons} из {m.lessonsTotal} уроков ·{' '}
+                        {m.wordsTotal > 0
+                          ? `${m.wordsLearned} из ${m.wordsTotal} слов выучено`
+                          : 'алфавит и чтение'}
+                      </span>
+                      <ProgressBar
+                        value={m.accuracy !== null ? m.accuracy / 100 : 0}
+                        color={m.weak ? 'var(--coral)' : m.color}
+                        label={`${m.titleRu}: точность ${m.accuracy ?? 0}%`}
+                      />
+                    </span>
+                    <IconChevronRight size={18} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
 
       <section className="card chart-card">
@@ -250,7 +319,7 @@ export function ProgressScreen() {
         ) : (
           <div className="empty-state empty-state-soft">
             <Mascot mood="thinking" size={110} />
-            <p>Вы ещё не встречали мини-игры. Они встроены в уроки — там четыре способа повторить слова весело.</p>
+            <p>Вы ещё не встречали мини-игры. Они встроены в уроки — там шесть способов повторить слова весело: «Карточки», «Паралар», «Викторина», «Догърумы?», «Аралаш» и «Хафиза».</p>
           </div>
         )}
       </section>

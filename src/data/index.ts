@@ -2,6 +2,7 @@ export * from './types';
 export * from './alphabet';
 export * from './words';
 export * from './grammar';
+export * from './grammar-exercises';
 export * from './dialogues';
 export * from './readings';
 export * from './course';

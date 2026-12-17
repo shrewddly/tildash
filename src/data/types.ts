@@ -106,6 +106,19 @@ export interface ChoiceItem {
   explain?: string;
 }
 
+/** Упражнение-тренажёр: предложение с пропуском и выбором формы или аффикса. */
+export interface GapExercise {
+  id: string;
+  topicId: string;
+  /** Короткая инструкция над предложением. */
+  prompt: string;
+  /** Предложение с пропуском «___» в двух алфавитах. */
+  sentence: { lat: string; cyr: string };
+  options: Bilingual[];
+  answer: number;
+  explain?: string;
+}
+
 export interface DialogueLine {
   speaker: string;
   lat: string;
@@ -167,6 +180,10 @@ export interface StatsSnapshot {
   gamesPlayed: number;
   gameBest: Record<string, number>;
   correctAnswers: number;
+  /** Пройденные уроки по этапам пути (id этапа → число уроков). */
+  stageLessons: Record<string, number>;
+  /** Больше всего разных мини-игр, сыгранных в одном модуле. */
+  maxModuleGames: number;
 }
 
 export interface Achievement {

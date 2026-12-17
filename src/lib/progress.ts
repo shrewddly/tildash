@@ -1,7 +1,11 @@
 import { ACHIEVEMENTS } from '../data/achievements';
+import { MODULES } from '../data/course';
 import type { Achievement, ModuleId, Script, StatsSnapshot } from '../data/types';
+import { WORDS, WORD_MAP } from '../data/words';
 import { dateKey, daysBetweenKeys } from './dates';
+import { completedInModule, lessonCount } from './lessons';
 import { LEARNED_BOX, reviewCard, type SrsCard } from './srs';
+import { MODULE_STAGES } from './stages';
 
 export const STORAGE_KEY = 'tildash.progress.v1';
 export const PROGRESS_VERSION = 1;
@@ -21,6 +25,13 @@ export interface DayRecord {
 }
 
 export type Theme = 'light' | 'dark';
+
+/** История ответов по модулю: точность и число пройденных уроков. */
+export interface ModuleStat {
+  correct: number;
+  total: number;
+  lessons: number;
+}
 
 export interface Progress {
   version: number;
@@ -52,6 +63,10 @@ export interface Progress {
   perfectLessons: number;
   gamesPlayed: number;
   gameBest: Record<string, number>;
+  /** Какие мини-игры уже встречались в каждом модуле (для достижения «все игры модуля»). */
+  moduleGames: Record<string, Record<string, true>>;
+  /** Точность ответов и число прохождений по модулям (для истории прогресса). */
+  moduleStats: Record<string, ModuleStat>;
   grammarRead: Record<string, true>;
   achievements: Record<string, string>;
 }
@@ -87,6 +102,8 @@ export interface GameResultInput {
   xp: number;
   score: number;
   answers: WordAnswer[];
+  /** Модуль, к которому относится игра (если игра запущена вне урока). */
+  moduleId?: ModuleId;
 }
 
 export interface ResultSummary {
@@ -149,6 +166,8 @@ export function defaultProgress(): Progress {
     perfectLessons: 0,
     gamesPlayed: 0,
     gameBest: {},
+    moduleGames: {},
+    moduleStats: {},
     grammarRead: {},
     achievements: {},
   };
@@ -188,6 +207,32 @@ export function sanitizeReminderTime(value: unknown): string {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
+
+function sanitizeModuleStats(value: unknown): Record<string, ModuleStat> {
+  if (!isRecord(value)) return {};
+  const out: Record<string, ModuleStat> = {};
+  for (const [moduleId, raw] of Object.entries(value)) {
+    if (!isRecord(raw)) continue;
+    const num = (v: unknown): number =>
+      typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0;
+    out[moduleId] = { correct: num(raw.correct), total: num(raw.total), lessons: num(raw.lessons) };
+  }
+  return out;
+}
+
+function sanitizeModuleGames(value: unknown): Record<string, Record<string, true>> {
+  if (!isRecord(value)) return {};
+  const out: Record<string, Record<string, true>> = {};
+  for (const [moduleId, raw] of Object.entries(value)) {
+    if (!isRecord(raw)) continue;
+    const games: Record<string, true> = {};
+    for (const [gameId, played] of Object.entries(raw)) {
+      if (played === true) games[gameId] = true;
+    }
+    if (Object.keys(games).length > 0) out[moduleId] = games;
+  }
+  return out;
+}
 
 /** Загрузить прогресс из localStorage; при ошибке вернуть чистый профиль. */
 export function loadProgress(
@@ -231,6 +276,8 @@ export function loadProgress(
       perfectLessons: num(parsed.perfectLessons, 0),
       gamesPlayed: num(parsed.gamesPlayed, 0),
       gameBest: (isRecord(parsed.gameBest) ? parsed.gameBest : {}) as unknown as Record<string, number>,
+      moduleGames: sanitizeModuleGames(parsed.moduleGames),
+      moduleStats: sanitizeModuleStats(parsed.moduleStats),
       grammarRead: (isRecord(parsed.grammarRead) ? parsed.grammarRead : {}) as unknown as Record<string, true>,
       achievements: (isRecord(parsed.achievements) ? parsed.achievements : {}) as unknown as Record<string, string>,
     };
@@ -289,6 +336,17 @@ export function levelInfo(xp: number): LevelInfo {
 
 export function snapshot(state: Progress): StatsSnapshot {
   const cards = Object.values(state.srs);
+  const stageLessons: Record<string, number> = {};
+  for (const stage of MODULE_STAGES) {
+    stageLessons[stage.id] = stage.moduleIds.reduce(
+      (sum, moduleId) => sum + completedInModule(state.completedLessons, moduleId),
+      0,
+    );
+  }
+  const maxModuleGames = Object.values(state.moduleGames).reduce(
+    (best, games) => Math.max(best, Object.keys(games).length),
+    0,
+  );
   return {
     lessonsCompleted: Object.keys(state.completedLessons).length,
     perfectLessons: state.perfectLessons,
@@ -299,7 +357,62 @@ export function snapshot(state: Progress): StatsSnapshot {
     gamesPlayed: state.gamesPlayed,
     gameBest: state.gameBest,
     correctAnswers: state.correctAnswers,
+    stageLessons,
+    maxModuleGames,
   };
+}
+
+/** Строка истории прогресса по одному модулю. */
+export interface ModuleProgressRow {
+  moduleId: ModuleId;
+  titleRu: string;
+  emoji: string;
+  color: string;
+  correct: number;
+  total: number;
+  accuracy: number | null;
+  lessons: number;
+  lessonsTotal: number;
+  wordsLearned: number;
+  wordsTotal: number;
+  /** Тема считается слабой, если по ней уже была практика и точность ниже 70%. */
+  weak: boolean;
+}
+
+/** История прогресса по модулям: точность, выученные слова и слабые темы. */
+export function moduleProgress(state: Progress): ModuleProgressRow[] {
+  const learnedByModule: Record<string, number> = {};
+  for (const [id, card] of Object.entries(state.srs)) {
+    if (card.box < LEARNED_BOX) continue;
+    const word = WORD_MAP[id];
+    if (!word) continue;
+    learnedByModule[word.moduleId] = (learnedByModule[word.moduleId] ?? 0) + 1;
+  }
+  const wordsByModule: Record<string, number> = {};
+  for (const word of WORDS) {
+    wordsByModule[word.moduleId] = (wordsByModule[word.moduleId] ?? 0) + 1;
+  }
+  return MODULES.map((mod) => {
+    const stat = state.moduleStats[mod.id];
+    const total = stat?.total ?? 0;
+    const correct = Math.min(total, stat?.correct ?? 0);
+    const accuracy = total > 0 ? Math.round((correct / total) * 100) : null;
+    const lessons = completedInModule(state.completedLessons, mod.id);
+    return {
+      moduleId: mod.id,
+      titleRu: mod.titleRu,
+      emoji: mod.emoji,
+      color: mod.color,
+      correct,
+      total,
+      accuracy,
+      lessons,
+      lessonsTotal: lessonCount(mod.id),
+      wordsLearned: learnedByModule[mod.id] ?? 0,
+      wordsTotal: wordsByModule[mod.id] ?? 0,
+      weak: total >= 5 && accuracy !== null && accuracy < 70,
+    };
+  });
 }
 
 export function todayXp(state: Progress, today: string = dateKey()): number {
@@ -357,6 +470,25 @@ function applyAnswers(state: Progress, answers: readonly WordAnswer[], today: st
     if (answer.correct) state.correctAnswers += 1;
   }
   return learned;
+}
+
+function recordModuleGame(state: Progress, moduleId: string, gameId: string): void {
+  if (!moduleId || !gameId) return;
+  const games = state.moduleGames[moduleId] ?? {};
+  games[gameId] = true;
+  state.moduleGames[moduleId] = games;
+}
+
+/** Отнести ответы тренировки к модулям их слов — для истории прогресса. */
+function recordModuleAnswers(state: Progress, answers: readonly WordAnswer[]): void {
+  for (const answer of answers) {
+    const moduleId = WORD_MAP[answer.wordId]?.moduleId;
+    if (!moduleId) continue;
+    const stat = state.moduleStats[moduleId] ?? { correct: 0, total: 0, lessons: 0 };
+    stat.total += 1;
+    if (answer.correct) stat.correct += 1;
+    state.moduleStats[moduleId] = stat;
+  }
 }
 
 function evaluateAchievements(state: Progress, today: string): Achievement[] {
@@ -430,12 +562,21 @@ export function applyLessonResult(prev: Progress, input: LessonResultInput, now:
     if (input.mistakes === 0 && input.total > 0) state.perfectLessons += 1;
   }
 
+  const stat = state.moduleStats[input.moduleId] ?? { correct: 0, total: 0, lessons: 0 };
+  const total = Math.max(0, Math.round(input.total));
+  const correct = Math.min(total, Math.max(0, Math.round(input.correct)));
+  stat.correct += correct;
+  stat.total += total;
+  stat.lessons += 1;
+  state.moduleStats[input.moduleId] = stat;
+
   for (const game of input.games ?? []) {
     if (!game.gameId) continue;
     state.gamesPlayed += 1;
     day.games += 1;
     const score = Math.max(0, Math.round(game.score));
     state.gameBest[game.gameId] = Math.max(state.gameBest[game.gameId] ?? 0, score);
+    recordModuleGame(state, input.moduleId, game.gameId);
   }
 
   const learned = applyAnswers(state, input.answers, today);
@@ -457,6 +598,7 @@ export function applyReviewResult(prev: Progress, input: ReviewResultInput, now:
   day.xp += xpGained;
 
   const learned = applyAnswers(state, input.answers, today);
+  recordModuleAnswers(state, input.answers);
   day.words += learned;
   const unlocked = evaluateAchievements(state, today);
   return { state, xpGained, unlocked, firstCompletion: false };
@@ -476,6 +618,7 @@ export function applyGameResult(prev: Progress, input: GameResultInput, now: Dat
   state.gamesPlayed += 1;
   day.games += 1;
   state.gameBest[input.gameId] = Math.max(state.gameBest[input.gameId] ?? 0, Math.round(input.score));
+  if (input.moduleId) recordModuleGame(state, input.moduleId, input.gameId);
 
   const learned = applyAnswers(state, input.answers, today);
   day.words += learned;

@@ -12,6 +12,7 @@ export type Route =
   | { name: 'module'; moduleId: ModuleId }
   | { name: 'lesson'; moduleId: ModuleId; lessonIndex: number }
   | { name: 'review' }
+  | { name: 'practice' }
   | { name: 'dictionary' }
   | { name: 'grammar' }
   | { name: 'grammarDetail'; grammarId: string }
@@ -68,6 +69,8 @@ export function parseHash(hash: string): Route {
     }
     case 'review':
       return { name: 'review' };
+    case 'practice':
+      return { name: 'practice' };
     case 'dictionary':
       return { name: 'dictionary' };
     case 'grammar':

@@ -23,6 +23,8 @@ import {
   completedInModule,
   gameRotation,
   generateLesson,
+  generateMistakeSteps,
+  generatePracticeLesson,
   generateReviewLesson,
   getNextLesson,
   gradedSteps,
@@ -138,6 +140,17 @@ function validateStep(step: Step, spec: LessonSpec) {
       expect(step.phrase.lat.trim().split(/\s+/).length, `${where}: мало слов`).toBeGreaterThanOrEqual(2);
       break;
     }
+    case 'gap': {
+      const { exercise } = step;
+      expect(exercise.sentence.lat, where).toContain('___');
+      expect(exercise.sentence.cyr, where).toContain('___');
+      expect(exercise.options.length, where).toBeGreaterThanOrEqual(2);
+      expect(exercise.answer, where).toBeGreaterThanOrEqual(0);
+      expect(exercise.answer, where).toBeLessThan(exercise.options.length);
+      const keys = exercise.options.map((o) => `${o.lat}||${o.cyr}`);
+      expect(new Set(keys).size, `${where}: одинаковые варианты`).toBe(keys.length);
+      break;
+    }
     case 'match': {
       expect(step.wordIds.length, where).toBeGreaterThanOrEqual(3);
       expect(new Set(step.wordIds).size, `${where}: повтор слова`).toBe(step.wordIds.length);
@@ -157,8 +170,7 @@ function validateStep(step: Step, spec: LessonSpec) {
       break;
     }
     case 'builder': {
-      expect(step.phrase.lat.trim(), where).not.toBe('');
-      expect(step.phrase.cyr.trim(), where).not.toBe('');
+      expect(step.phrase.lat.trim(), where).not.toBe('');      expect(step.phrase.cyr.trim(), where).not.toBe('');
       expect(step.phrase.ru.trim(), where).not.toBe('');
       // Восклицательных знаков в предложениях для сборки нет.
       expect(step.phrase.lat, `${where}: «!» в латинице`).not.toContain('!');
@@ -247,7 +259,7 @@ describe('lessons: генерация уроков всех модулей', () 
         expect(graded.length, `${spec.id}: оцениваемых заданий`).toBeLessThanOrEqual(10);
         expect(graded).toEqual(spec.steps.filter(isGradedStep));
         for (const g of graded) {
-          expect(['flashcard', 'choice', 'listen', 'typing', 'spell', 'translate', 'match', 'builder', 'game']).toContain(
+          expect(['flashcard', 'choice', 'listen', 'typing', 'spell', 'translate', 'gap', 'match', 'builder', 'game']).toContain(
             g.kind,
           );
         }
@@ -543,6 +555,76 @@ describe('lessons: повторение по SRS', () => {
   it('детерминирован для одной даты', () => {
     const ids = WORDS.slice(5, 12).map((w) => w.id);
     expect(JSON.stringify(generateReviewLesson(ids, today))).toBe(JSON.stringify(generateReviewLesson(ids, today)));
+  });
+});
+
+describe('lessons: умные повторы ошибок', () => {
+  it('добавляет info и до трёх заданий по словам с ошибками, без повторов', () => {
+    const ids = [WORDS[0].id, WORDS[1].id, WORDS[0].id, WORDS[2].id, WORDS[3].id];
+    const steps = generateMistakeSteps(ids, 'selam:0');
+    expect(steps[0].kind).toBe('info');
+    expect(steps).toHaveLength(4);
+    const idsOfSteps = steps.map((s) => s.id);
+    expect(new Set(idsOfSteps).size).toBe(idsOfSteps.length);
+    const retried = steps
+      .slice(1)
+      .map((s) => (s.kind === 'choice' || s.kind === 'flashcard' ? s.wordId : ''));
+    expect(retried).toEqual([WORDS[0].id, WORDS[1].id, WORDS[2].id]);
+    expect(steps[1].kind).toBe('choice');
+    expect(steps[2].kind).toBe('flashcard');
+    expect(steps[3].kind).toBe('choice');
+  });
+
+  it('с пустым списком и неизвестными словами ничего не возвращает', () => {
+    expect(generateMistakeSteps([], 'x')).toEqual([]);
+    expect(generateMistakeSteps(['нет-такого'], 'x')).toEqual([]);
+  });
+
+  it('детерминирован для одного набора ошибок', () => {
+    const ids = WORDS.slice(10, 14).map((w) => w.id);
+    expect(JSON.stringify(generateMistakeSteps(ids, 'seed'))).toBe(JSON.stringify(generateMistakeSteps(ids, 'seed')));
+  });
+});
+
+describe('lessons: свободная практика', () => {
+  it('собирает смешанные задания из выученных слов и фраз их модулей', () => {
+    const ids = WORDS.filter((w) => w.moduleId === 'selam').slice(0, 10).map((w) => w.id);
+    const spec = generatePracticeLesson(ids, 'test');
+    expect(spec.isPractice).toBe(true);
+    expect(spec.moduleId).toBe('practice');
+    expect(spec.steps[0].kind).toBe('info');
+    const stepIds = spec.steps.map((s) => s.id);
+    expect(new Set(stepIds).size).toBe(stepIds.length);
+    spec.steps.forEach((step) => validateStep(step, spec));
+    const graded = gradedSteps(spec);
+    expect(graded.length).toBeGreaterThanOrEqual(2);
+    expect(graded.length).toBeLessThanOrEqual(12);
+    // Все задания со словами используют только выученные слова этого модуля.
+    const used = graded.flatMap((g) => gradedWordIds(g)).filter((id) => WORD_MAP[id]?.moduleId === 'selam');
+    for (const id of used) expect(ids).toContain(id);
+    // Есть фраза для сборки из фраз модуля слова.
+    const builder = graded.find((g) => g.kind === 'builder');
+    if (builder?.kind === 'builder') {
+      expect(PHRASES.selam.some((p) => p.lat.replace(/!+/g, '').trim() === builder.phrase.lat)).toBe(true);
+      expect(builder.phrase.lat).not.toContain('!');
+    }
+  });
+
+  it('без выученных слов создаёт пустое состояние с пояснением', () => {
+    const spec = generatePracticeLesson([], 'empty');
+    expect(spec.isPractice).toBe(true);
+    expect(spec.steps).toHaveLength(1);
+    expect(spec.steps[0].kind).toBe('info');
+    expect(gradedSteps(spec)).toHaveLength(0);
+    expect(spec.subtitle).toContain('выученных');
+  });
+
+  it('детерминирована для одного seed и фильтрует неизвестные id', () => {
+    const ids = [...WORDS.slice(20, 30).map((w) => w.id), 'нет-такого'];
+    const a = generatePracticeLesson(ids, 'same');
+    const b = generatePracticeLesson(ids, 'same');
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+    expect(a.subtitle).toContain('8');
   });
 });
 

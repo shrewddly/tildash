@@ -17,6 +17,7 @@ import type {
   ChoiceStep,
   DialogueStep,
   FlashcardStep,
+  GapStep,
   InfoStep,
   LetterStep,
   ListenStep,
@@ -355,6 +356,87 @@ export function ChoiceView({ step, onDone }: { step: ChoiceStep; onDone: Done })
               })
             }
           />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+// ── Грамматический тренажёр: пропуск в предложении ──────────────────────
+
+export function GapView({ step, onDone }: { step: GapStep; onDone: Done }) {
+  const { state } = useStore();
+  const script = state.script;
+  const { exercise } = step;
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [orderSeed] = useState(() => Math.random().toString(36).slice(2));
+  const { options, answer } = useMemo(() => {
+    const mixed = seededShuffle(
+      exercise.options.map((option, index) => ({ option, index })),
+      `${step.id}:gap:${orderSeed}`,
+    );
+    return { options: mixed, answer: mixed.findIndex((x) => x.index === exercise.answer) };
+  }, [exercise, step.id, orderSeed]);
+  const answered = chosen !== null;
+  const isCorrect = chosen === answer;
+  const sentence = script === 'lat' ? exercise.sentence.lat : exercise.sentence.cyr;
+  const blankIndex = sentence.indexOf('___');
+  const before = blankIndex >= 0 ? sentence.slice(0, blankIndex) : sentence;
+  const after = blankIndex >= 0 ? sentence.slice(blankIndex + 3) : '';
+  const optionText = (index: number) => {
+    const option = options[index]?.option;
+    if (!option) return '';
+    return script === 'lat' ? option.lat : option.cyr;
+  };
+
+  return (
+    <div className="step-view">
+      <div className="step-heading">
+        <div className="step-kicker">Грамматический тренажёр</div>
+        <h2 className="step-title">{exercise.prompt}</h2>
+      </div>
+      <div className="card gap-card">
+        <div className="gap-sentence" lang={script === 'lat' ? 'crh-Latn' : 'crh-Cyrl'}>
+          {before}
+          <span
+            className={`gap-blank ${answered ? (isCorrect ? 'is-correct' : 'is-wrong') : ''}`}
+            aria-label={answered ? `Пропуск: ${optionText(answer)}` : 'Пропуск'}
+          >
+            {answered ? optionText(answer) : '___'}
+          </span>
+          {after}
+        </div>
+        {answered && !isCorrect ? (
+          <div className="gap-chosen">
+            Ваш ответ: <strong>{optionText(chosen)}</strong>
+          </div>
+        ) : null}
+      </div>
+      <div className="options">
+        {options.map(({ option }, index) => {
+          const text = script === 'lat' ? option.lat : option.cyr;
+          let cls = 'option-btn';
+          if (answered) {
+            if (index === answer) cls += ' is-correct';
+            else if (index === chosen) cls += ' is-wrong';
+            else cls += ' is-dim';
+          }
+          return (
+            <button key={index} type="button" className={cls} onClick={() => !answered && setChosen(index)} disabled={answered}>
+              <span className="option-key">{LETTER_LABELS[index] ?? index + 1}</span>
+              <span className="option-text">{text}</span>
+              {answered && index === answer ? <IconCheck size={20} /> : null}
+              {answered && index === chosen && index !== answer ? <IconX size={20} /> : null}
+            </button>
+          );
+        })}
+      </div>
+      {answered ? (
+        <>
+          <Feedback ok={isCorrect}>
+            {exercise.explain ? <>{exercise.explain}</> : null}
+          </Feedback>
+          <NextButton onClick={() => onDone({ correct: isCorrect, answers: [] })} />
         </>
       ) : null}
     </div>

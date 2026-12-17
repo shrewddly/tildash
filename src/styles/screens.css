@@ -3396,3 +3396,157 @@
   flex-direction: column;
   gap: 8px;
 }
+
+/* ── Грамматический тренажёр ─────────────────────────────────────────── */
+
+.gap-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 16px;
+}
+
+.gap-sentence {
+  font-size: clamp(1.12rem, 5vw, 1.4rem);
+  font-weight: 700;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.gap-blank {
+  display: inline-block;
+  min-width: 2.2em;
+  margin: 0 4px;
+  padding: 0 8px;
+  border-bottom: 2.5px solid var(--teal);
+  color: var(--teal);
+  text-align: center;
+}
+
+.gap-blank.is-correct {
+  border-bottom-color: var(--teal);
+  color: var(--teal);
+}
+
+.gap-blank.is-wrong {
+  border-bottom-color: var(--coral);
+  color: var(--coral);
+}
+
+.gap-chosen {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+/* ── История прогресса по модулям ───────────────────────────────────── */
+
+.module-progress-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.module-progress-hint {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.weak-banner {
+  padding: 11px 14px;
+  border: 1.5px solid rgba(242, 84, 91, 0.35);
+  border-radius: 16px;
+  background: rgba(242, 84, 91, 0.09);
+  color: var(--ink);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.weak-banner strong {
+  color: var(--coral);
+}
+
+.module-progress-list {
+  margin: 0;
+  padding: 4px 10px;
+  list-style: none;
+}
+
+.module-progress-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.module-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.module-progress-row:active {
+  transform: scale(0.99);
+}
+
+.module-progress-emoji {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 16%, var(--card));
+  font-size: 1.25rem;
+}
+
+.module-progress-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.module-progress-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.module-progress-meta {
+  color: var(--ink-soft);
+  font-size: 0.74rem;
+  line-height: 1.3;
+}
+
+.weak-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(242, 84, 91, 0.14);
+  color: var(--coral);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.module-progress-row.is-weak .module-progress-meta:first-of-type {
+  color: var(--coral);
+}
+
+.practice-cta {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.practice-cta:disabled {
+  opacity: 0.65;
+}

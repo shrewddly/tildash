@@ -20,6 +20,7 @@ describe('router: parseHash', () => {
       expect(parseHash(`#/game/${id}`)).toEqual({ name: 'path' });
     }
     expect(parseHash('#/review')).toEqual({ name: 'review' });
+    expect(parseHash('#/practice')).toEqual({ name: 'practice' });
     expect(parseHash('#/dictionary')).toEqual({ name: 'dictionary' });
     expect(parseHash('#/grammar')).toEqual({ name: 'grammar' });
     expect(parseHash('#/dialogues')).toEqual({ name: 'dialogues' });

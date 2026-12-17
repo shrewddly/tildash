@@ -11,7 +11,7 @@ import {
 import { Mascot } from '../components/Mascot';
 import { AudioButton, ProgressBar, Ring } from '../components/ui';
 import { todayKey } from '../lib/dates';
-import { pluralDays, pluralLessons } from '../lib/format';
+import { pluralDays, pluralLessons, pluralWords } from '../lib/format';
 import {
   completedInModule,
   generateLesson,
@@ -22,7 +22,7 @@ import {
 import { currentStreak, todayXp } from '../lib/progress';
 import { MODULE_STAGES, wordOfTheDay } from '../lib/plan';
 import { navigate } from '../lib/router';
-import { dueWordIds } from '../lib/srs';
+import { LEARNED_BOX, dueWordIds } from '../lib/srs';
 import { useStore } from '../lib/store';
 
 function greeting(): string {
@@ -44,6 +44,7 @@ export function PathScreen() {
   const xpToday = todayXp(state, today);
   const streakNow = currentStreak(state, today);
   const dueCount = dueWordIds(state.srs, today).length;
+  const learnedCount = Object.values(state.srs).filter((card) => card.box >= LEARNED_BOX).length;
   const word = wordOfTheDay(today);
   const next = getNextLesson(state.completedLessons);
   const goalMet = xpToday >= state.dailyGoalXp;
@@ -118,6 +119,20 @@ export function PathScreen() {
             <IconRepeat size={18} /> Повторить слова · {dueCount}
           </button>
         ) : null}
+
+        <button
+          type="button"
+          className="btn btn-teal-soft btn-block practice-cta"
+          onClick={() => navigate('/practice')}
+          disabled={learnedCount === 0}
+        >
+          🎯 Свободная практика
+          <span className="btn-cta-sub">
+            {learnedCount > 0
+              ? `Слова и фразы · ${pluralWords(learnedCount)}`
+              : 'Откроется после первых выученных слов'}
+          </span>
+        </button>
       </div>
 
       <section className="card word-day-card" aria-label="Слово дня">

@@ -51,6 +51,8 @@ function renderRoute(route: Route) {
       return <LessonScreen mode="lesson" moduleId={route.moduleId} lessonIndex={route.lessonIndex} />;
     case 'review':
       return <LessonScreen mode="review" />;
+    case 'practice':
+      return <LessonScreen mode="practice" />;
     case 'dictionary':
       return <DictionaryScreen />;
     case 'grammar':
@@ -84,7 +86,7 @@ function renderRoute(route: Route) {
   }
 }
 
-const FULLSCREEN_ROUTES: ReadonlySet<Route['name']> = new Set(['lesson', 'review']);
+const FULLSCREEN_ROUTES: ReadonlySet<Route['name']> = new Set(['lesson', 'review', 'practice']);
 
 export function App() {
   const { state } = useStore();

@@ -8,14 +8,16 @@ import {
   MODULE_READING,
   MODULES,
   PHRASES,
+  WORD_MAP,
   WORDS,
+  exercisesForTopic,
   getDialogue,
   getGrammar,
   getReading,
   getWord,
   wordsOfModule,
 } from '../data';
-import type { ChoiceItem, GrammarExample, GrammarTable, ModuleId, Phrase, Word } from '../data/types';
+import type { ChoiceItem, GapExercise, GrammarExample, GrammarTable, ModuleId, Phrase, Word } from '../data/types';
 import { normalizeAnswer, tokenizePhrase } from './answer';
 import { hashString, seededShuffle } from './random';
 
@@ -91,6 +93,12 @@ export interface TranslateStep {
   id: string;
   phrase: Phrase;
 }
+/** Грамматический тренажёр: пропуск в предложении и выбор нужной формы или аффикса. */
+export interface GapStep {
+  kind: 'gap';
+  id: string;
+  exercise: GapExercise;
+}
 export type LessonGameKind = 'flashcards' | 'pairs' | 'quiz' | 'truefalse' | 'scramble' | 'memory';
 /** Мини-игра внутри урока: слова берутся из текущего модуля. */
 export interface GameStep {
@@ -120,6 +128,7 @@ export type Step =
   | TypingStep
   | SpellStep
   | TranslateStep
+  | GapStep
   | MatchStep
   | BuilderStep
   | GameStep
@@ -133,6 +142,7 @@ export type GradedStep =
   | TypingStep
   | SpellStep
   | TranslateStep
+  | GapStep
   | MatchStep
   | BuilderStep
   | GameStep;
@@ -145,6 +155,7 @@ export function isGradedStep(step: Step): step is GradedStep {
     step.kind === 'typing' ||
     step.kind === 'spell' ||
     step.kind === 'translate' ||
+    step.kind === 'gap' ||
     step.kind === 'match' ||
     step.kind === 'builder' ||
     step.kind === 'game'
@@ -153,12 +164,13 @@ export function isGradedStep(step: Step): step is GradedStep {
 
 export interface LessonSpec {
   id: string;
-  moduleId: ModuleId | 'review';
+  moduleId: ModuleId | 'review' | 'practice';
   lessonIndex: number;
   title: string;
   subtitle: string;
   steps: Step[];
   isReview?: boolean;
+  isPractice?: boolean;
 }
 
 /**
@@ -642,6 +654,13 @@ function gradedTarget(moduleId: RegularModuleId, index: number): number {
   return base;
 }
 
+/** Подобрать упражнения-пропуски по теме грамматики для урока. */
+function pickGapSteps(topicId: string, seed: string, count: number): GapStep[] {
+  return seededShuffle(exercisesForTopic(topicId), `${seed}:${topicId}`)
+    .slice(0, count)
+    .map((exercise, i) => ({ kind: 'gap', id: `${seed}:gap:${i}`, exercise }));
+}
+
 function wordIdsOfGraded(step: Step): string[] {
   switch (step.kind) {
     case 'flashcard':
@@ -656,6 +675,8 @@ function wordIdsOfGraded(step: Step): string[] {
       return step.wordIds;
     case 'builder':
       return step.distractors;
+    case 'gap':
+    case 'translate':
     default:
       return [];
   }
@@ -744,6 +765,18 @@ function buildRegularLesson(moduleId: RegularModuleId, index: number): LessonSpe
     seededShuffle(moduleQuiz, `${prefix}:quiz`).forEach((item, i) =>
       add({ kind: 'choice', id: `${prefix}:quiz:${i}`, item }),
     );
+  }
+
+  // Урок 2 практикует первую тему грамматики модуля, урок 5 — вторую (если она есть).
+  const gapTopicId =
+    index === 2
+      ? MODULE_MAP[moduleId].grammarIds[0]
+      : index === 4
+        ? MODULE_MAP[moduleId].grammarIds[1]
+        : undefined;
+  if (gapTopicId && graded.length < 10) {
+    const gapCount = Math.min(2, 10 - graded.length);
+    pickGapSteps(gapTopicId, prefix, gapCount).forEach(add);
   }
 
   // Пары слов из того же модуля.
@@ -940,6 +973,140 @@ export function generateReviewLesson(dueIds: readonly string[], today: string): 
     subtitle: ids.length > 0 ? `Сегодня к повторению: ${ids.length}` : 'Сейчас всё повторено',
     steps,
     isReview: true,
+  };
+}
+
+// ── Умные повторы ошибок ────────────────────────────────────────────────
+
+/**
+ * Шаги-повторы для слов, в которых ученик ошибся в конце урока.
+ * Добавляются в конец уже пройденного урока и не входят в его основной счёт заданий,
+ * но ответы в них идут в интервальное повторение.
+ */
+export function generateMistakeSteps(
+  mistakeIds: readonly string[],
+  seed: string,
+  pool: readonly Word[] = WORDS,
+): Step[] {
+  const ids = [...new Set(mistakeIds)].filter((id) => WORD_MAP[id]).slice(0, 3);
+  if (ids.length === 0) return [];
+  const steps: Step[] = [
+    {
+      kind: 'info',
+      id: `${seed}:retry:info`,
+      title: 'Повторим ошибки',
+      text: 'В этих словах были ошибки. Давайте сразу их закрепим: так забывание не успеет начаться, а интервальное повторение получит свежий правильный ответ.',
+    },
+  ];
+  ids.forEach((id, i) => {
+    const word = getWord(id);
+    if (i % 2 === 0) {
+      steps.push(makeChoice(word, pool, `${seed}:retry:${i}:choice`, true));
+    } else {
+      steps.push({ kind: 'flashcard', id: `${seed}:retry:${i}:card`, wordId: id, reverse: i % 4 === 3 });
+    }
+  });
+  return steps;
+}
+
+// ── Свободная практика ──────────────────────────────────────────────────
+
+/**
+ * Смешанная тренировка выученных слов и фраз из их модулей.
+ * Один и тот же набор слов и seed дают одинаковый урок.
+ */
+export function generatePracticeLesson(
+  learnedIds: readonly string[],
+  seed: string = 'practice',
+): LessonSpec {
+  const uniqueIds = seededShuffle(
+    [...new Set(learnedIds)].filter((id) => WORD_MAP[id]),
+    `${seed}:words`,
+  );
+  const words = uniqueIds.slice(0, 8).map(getWord);
+  const info: InfoStep = {
+    kind: 'info',
+    id: `practice:${seed}:info`,
+    title: 'Свободная практика',
+    text: 'Здесь собраны слова, которые вы уже выучили, и фразы из их модулей. Задания идут вперемешку и без новых слов — это спокойная тренировка в своём темпе. Ошибки не страшны: они помогут алгоритму повторения понять, что стоит освежить.',
+  };
+
+  if (words.length === 0) {
+    return {
+      id: `practice:${seed}`,
+      moduleId: 'practice',
+      lessonIndex: 0,
+      title: 'Свободная практика',
+      subtitle: 'Пока нет выученных слов',
+      steps: [info],
+      isPractice: true,
+    };
+  }
+
+  const graded: GradedStep[] = [];
+  words.forEach((word, i) => {
+    const base = `practice:${seed}:w:${i}`;
+    switch (i % 5) {
+      case 0:
+        graded.push(makeChoice(word, WORDS, `${base}:choice`, false));
+        break;
+      case 1:
+        graded.push(makeListen(word, WORDS, `${base}:listen`));
+        break;
+      case 2:
+        if (isTypingWord(word)) graded.push({ kind: 'typing', id: `${base}:typing`, wordId: word.id });
+        else graded.push(makeChoice(word, WORDS, `${base}:choice`, true));
+        break;
+      case 3:
+        if (isSpellableWord(word)) graded.push({ kind: 'spell', id: `${base}:spell`, wordId: word.id });
+        else graded.push(makeChoice(word, WORDS, `${base}:choice`, true));
+        break;
+      default:
+        graded.push({ kind: 'flashcard', id: `${base}:card`, wordId: word.id, reverse: true });
+        break;
+    }
+  });
+
+  // Фразы берём из тех модулей, откуда выбраны выученные слова.
+  const moduleIds = [...new Set(words.map((w) => w.moduleId))];
+  const phrasePool = moduleIds.flatMap((moduleId) =>
+    moduleId === 'elifbe' ? [] : PHRASES[moduleId],
+  );
+  const phrases = seededShuffle(phrasePool, `${seed}:phrases`)
+    .filter((p) => {
+      const count = tokenizePhrase(stripExclamation(p.lat)).length;
+      return count >= 2 && count <= 6;
+    })
+    .slice(0, 2);
+
+  phrases.forEach((phrase, i) => {
+    const clean = cleanPhrase(phrase);
+    if (i === 0) {
+      const tokens = tokenizePhrase(clean.lat).length;
+      const tiles = Math.min(7, Math.max(BUILDER_TILES, tokens + 1));
+      graded.push(
+        makeBuilderStep(
+          `practice:${seed}:builder`,
+          phrase,
+          WORDS,
+          `practice:${seed}:builder`,
+          new Set(words.map((w) => w.id)),
+          tiles,
+        ),
+      );
+    } else {
+      graded.push({ kind: 'translate', id: `practice:${seed}:translate`, phrase: clean });
+    }
+  });
+
+  return {
+    id: `practice:${seed}`,
+    moduleId: 'practice',
+    lessonIndex: 0,
+    title: 'Свободная практика',
+    subtitle: `Слова и фразы · ${words.length} слов`,
+    steps: [info, ...seededShuffle(graded, `${seed}:order`)],
+    isPractice: true,
   };
 }
 

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { WORDS } from '../data';
 import { ACHIEVEMENTS } from '../data/achievements';
+import { lessonCount } from './lessons';
+import { MODULE_STAGES } from './stages';
 import {
   DEFAULT_DAILY_GOAL,
   MAX_VOICE_RATE,
@@ -16,6 +19,7 @@ import {
   levelForXp,
   levelInfo,
   loadProgress,
+  moduleProgress,
   saveProgress,
   snapshot,
   todayXp,
@@ -307,7 +311,43 @@ describe('progress: уровни и снимок', () => {
       gamesPlayed: 3,
       gameBest: { quiz: 7 },
       correctAnswers: 25,
+      stageLessons: {
+        start: 2,
+        everyday: 0,
+        around: 0,
+        world: 0,
+        study: 0,
+        discover: 0,
+        horizons: 0,
+      },
+      maxModuleGames: 0,
     });
+  });
+
+  it('snapshot учитывает уроки этапов и максимум игр одного модуля', () => {
+    const s = defaultProgress();
+    s.completedLessons = {
+      'selam:0': true,
+      'tanisuv:0': true,
+      'sayilar:0': true,
+      'oquv:0': true,
+      'tatil:0': true,
+    };
+    s.moduleGames = {
+      selam: { flashcards: true, pairs: true, quiz: true },
+      oquv: { memory: true, scramble: true },
+    };
+    const snap = snapshot(s);
+    expect(snap.stageLessons).toEqual({
+      start: 2,
+      everyday: 1,
+      around: 0,
+      world: 0,
+      study: 1,
+      discover: 0,
+      horizons: 1,
+    });
+    expect(snap.maxModuleGames).toBe(3);
   });
 });
 
@@ -563,12 +603,111 @@ describe('progress: повторение и игры', () => {
   it('все достижения имеют уникальные id и согласованы с целями', () => {
     const ids = ACHIEVEMENTS.map((a) => a.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ACHIEVEMENTS).toHaveLength(30);
+    expect(ACHIEVEMENTS).toHaveLength(38);
     for (const a of ACHIEVEMENTS) {
       expect(a.target).toBeGreaterThan(0);
       expect(a.title.length).toBeGreaterThan(0);
       expect(a.description.length).toBeGreaterThan(0);
       expect(typeof a.value(snapshot(defaultProgress()))).toBe('number');
     }
+  });
+
+  it('этапные достижения и «все игры модуля» открываются по снимку', () => {
+    const s = defaultProgress();
+    const start = MODULE_STAGES.find((stage) => stage.id === 'start')!;
+    for (const moduleId of start.moduleIds) {
+      for (let i = 0; i < lessonCount(moduleId); i++) s.completedLessons[`${moduleId}:${i}`] = true;
+    }
+    s.moduleGames = { selam: { flashcards: true, pairs: true, quiz: true, truefalse: true } };
+    const res = applyLessonResult(s, {
+      moduleId: 'selam',
+      lessonIndex: 0,
+      correct: 6,
+      total: 6,
+      mistakes: 0,
+      answers: [],
+      games: [
+        { gameId: 'scramble', score: 5 },
+        { gameId: 'memory', score: 5 },
+      ],
+    }, day(2026, 12, 16));
+    expect(res.state.moduleGames.selam).toEqual({
+      flashcards: true,
+      pairs: true,
+      quiz: true,
+      truefalse: true,
+      scramble: true,
+      memory: true,
+    });
+    expect(snapshot(res.state).maxModuleGames).toBe(6);
+    expect(snapshot(res.state).stageLessons.start).toBe(29);
+    expect(res.unlocked.map((a) => a.id)).toContain('stage-start');
+    expect(res.unlocked.map((a) => a.id)).toContain('module-all-games');
+  });
+
+  it('moduleProgress показывает точность, уроки, выученные слова и слабые темы', () => {
+    const s = defaultProgress();
+    s.completedLessons = { 'selam:0': true, 'selam:1': true, 'ev:0': true };
+    s.srs = {
+      selam: { box: 3, due: '2026-12-30', seen: 4, correct: 4, wrong: 0 },
+      meraba: { box: 2, due: '2026-12-20', seen: 3, correct: 3, wrong: 0 },
+      ev: { box: 1, due: '2026-12-16', seen: 1, correct: 0, wrong: 1 },
+    };
+    s.moduleStats = {
+      selam: { correct: 4, total: 9, lessons: 2 },
+      ev: { correct: 8, total: 10, lessons: 1 },
+      ash: { correct: 1, total: 10, lessons: 1 },
+    };
+    const rows = moduleProgress(s);
+    expect(rows).toHaveLength(28);
+    const selam = rows.find((r) => r.moduleId === 'selam')!;
+    expect(selam).toMatchObject({
+      correct: 4,
+      total: 9,
+      accuracy: 44,
+      lessons: 2,
+      wordsLearned: 2,
+      weak: true,
+    });
+    expect(selam.lessonsTotal).toBe(lessonCount('selam'));
+    expect(selam.wordsTotal).toBe(WORDS.filter((w) => w.moduleId === 'selam').length);
+    const ev = rows.find((r) => r.moduleId === 'ev')!;
+    expect(ev).toMatchObject({ accuracy: 80, weak: false, wordsLearned: 0, wordsTotal: WORDS.filter((w) => w.moduleId === 'ev').length });
+    const fresh = rows.find((r) => r.moduleId === 'renkler')!;
+    expect(fresh).toMatchObject({ accuracy: null, total: 0, weak: false, wordsLearned: 0 });
+  });
+
+  it('урок и повторение обновляют историю модуля, а repeat-урок не увеличивает счётчик уроков', () => {
+    const base = onboarded();
+    const first = applyLessonResult(base, {
+      moduleId: 'selam',
+      lessonIndex: 0,
+      correct: 5,
+      total: 8,
+      mistakes: 3,
+      answers: [{ wordId: 'selam', correct: true }],
+    }, day(2026, 12, 16));
+    expect(first.state.moduleStats.selam).toEqual({ correct: 5, total: 8, lessons: 1 });
+    const repeat = applyLessonResult(first.state, {
+      moduleId: 'selam',
+      lessonIndex: 0,
+      correct: 8,
+      total: 8,
+      mistakes: 0,
+      answers: [],
+    }, day(2026, 12, 16));
+    expect(repeat.state.moduleStats.selam).toEqual({ correct: 13, total: 16, lessons: 2 });
+
+    const review = applyReviewResult(repeat.state, {
+      correct: 1,
+      total: 2,
+      mistakes: 1,
+      answers: [
+        { wordId: 'ev', correct: true },
+        { wordId: 'qave', correct: false },
+      ],
+    }, day(2026, 12, 16));
+    expect(review.state.moduleStats.ev).toEqual({ correct: 1, total: 1, lessons: 0 });
+    expect(review.state.moduleStats.ash).toEqual({ correct: 0, total: 1, lessons: 0 });
   });
 });
