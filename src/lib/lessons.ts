@@ -18,7 +18,13 @@ import {
   wordsOfModule,
 } from '../data';
 import type { ChoiceItem, GapExercise, GrammarExample, GrammarTable, ModuleId, Phrase, Word } from '../data/types';
-import { normalizeAnswer, tokenizePhrase } from './answer';
+import {
+  normalizeAnswer,
+  promptRussianTranslation,
+  russianTranslationChoices,
+  tokenizePhrase,
+  translationsOverlap,
+} from './answer';
 import { hashString, seededShuffle } from './random';
 
 // ── Типы шагов урока ────────────────────────────────────────────────────
@@ -60,6 +66,8 @@ export interface ListenStep {
   wordId: string;
   options: string[];
   answer: number;
+  /** Все правильные варианты (например, синонимы перевода «яхшы»). */
+  answers?: number[];
 }
 /** Письменный перевод: показано слово на крымскотатарском, нужно написать перевод по-русски. */
 export interface TypingStep {
@@ -268,20 +276,57 @@ function cycleTake<T>(list: readonly T[], start: number, count: number): T[] {
   return out;
 }
 
+/** Варианты перевода для вариантов ответа: каждый синоним — отдельный правильный ответ. */
+function russianOptionVariants(word: Word, max = 4): string[] {
+  const choices = russianTranslationChoices(word.ru, word.altRu);
+  const labels = (choices.length > 0 ? choices : [word.ru])
+    .slice(0, max)
+    .map((label) => capitalizeRu(label));
+  return [...new Map(labels.map((label) => [normalizeAnswer(label), label])).values()];
+}
+
+function capitalizeRu(text: string): string {
+  const clean = text.trim();
+  return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : clean;
+}
+
 function pickDistractors(pool: readonly Word[], word: Word, count: number, seed: string): Word[] {
-  const candidates = pool.filter((w) => w.id !== word.id && w.ru !== word.ru && w.lat !== word.lat);
+  const candidates = seededShuffle(
+    pool.filter((w) => w.id !== word.id && w.lat !== word.lat && !translationsOverlap(w, word)),
+    seed,
+  );
   const unique = new Map<string, Word>();
-  for (const w of seededShuffle(candidates, seed)) {
-    if (!unique.has(w.ru)) unique.set(w.ru, w);
+  for (const w of candidates) {
+    const label = russianOptionVariants(w, 1)[0] ?? w.ru;
+    const key = normalizeAnswer(label);
+    if (!key || unique.has(key)) continue;
+    unique.set(key, w);
     if (unique.size >= count) break;
   }
   return [...unique.values()];
 }
 
 function makeChoice(word: Word, pool: readonly Word[], seed: string, reverse: boolean): ChoiceStep {
-  const distractors = pickDistractors(pool, word, 3, `${seed}:d`);
   if (!reverse) {
-    const options = seededShuffle([word, ...distractors], `${seed}:o`).map((w) => ({ lat: w.ru, cyr: w.ru }));
+    // У слова может быть несколько равноправных переводов: каждый выводится
+    // отдельным вариантом, и любой из них считается правильным.
+    const correctOptions = russianOptionVariants(word).map((label) => ({
+      option: { lat: label, cyr: label },
+      correct: true,
+    }));
+    const fillers = pickDistractors(pool, word, Math.max(0, 4 - correctOptions.length), `${seed}:d`);
+    const seen = new Set(correctOptions.map((x) => normalizeAnswer(x.option.lat)));
+    const raw = [...correctOptions];
+    for (const d of fillers) {
+      const label = russianOptionVariants(d, 1)[0] ?? d.ru;
+      const norm = normalizeAnswer(label);
+      if (!norm || seen.has(norm)) continue;
+      seen.add(norm);
+      raw.push({ option: { lat: label, cyr: label }, correct: false });
+    }
+    const mixed = seededShuffle(raw, `${seed}:o`);
+    const options = mixed.map((x) => x.option);
+    const answers = mixed.map((x, i) => (x.correct ? i : -1)).filter((i) => i >= 0);
     return {
       kind: 'choice',
       id: seed,
@@ -290,11 +335,13 @@ function makeChoice(word: Word, pool: readonly Word[], seed: string, reverse: bo
         id: seed,
         question: 'Что значит слово «{w}»?',
         options,
-        answer: options.findIndex((o) => o.lat === word.ru),
+        answer: answers[0] ?? 0,
+        answers,
         explain: `${word.lat} (${word.cyr}) — ${word.ru}`,
       },
     };
   }
+  const distractors = pickDistractors(pool, word, 3, `${seed}:d`);
   const options = seededShuffle([word, ...distractors], `${seed}:o`).map((w) => ({ lat: w.lat, cyr: w.cyr }));
   return {
     kind: 'choice',
@@ -302,7 +349,7 @@ function makeChoice(word: Word, pool: readonly Word[], seed: string, reverse: bo
     wordId: word.id,
     item: {
       id: seed,
-      question: `Как сказать по-крымскотатарски «${word.ru}»?`,
+      question: `Как сказать по-крымскотатарски «${promptRussianTranslation(word)}»?`,
       options,
       answer: options.findIndex((o) => o.lat === word.lat),
       explain: `${word.lat} (${word.cyr}) — ${word.ru}`,
@@ -310,7 +357,7 @@ function makeChoice(word: Word, pool: readonly Word[], seed: string, reverse: bo
   };
 }
 
-/** Подходит ли слово для письменного перевода: короткий однозначный перевод без пояснений. */
+/** Подходит ли слово для письменного перевода: короткий перевод без пояснений. */
 export function isTypingWord(word: Word): boolean {
   const noNotes = !/[\/()…?!0-9]/.test(word.ru) && !word.ru.includes('…');
   const singleLat = word.lat.trim().split(/\s+/).length === 1 && !word.lat.includes('…');
@@ -319,9 +366,21 @@ export function isTypingWord(word: Word): boolean {
 }
 
 function makeListen(word: Word, pool: readonly Word[], seed: string): ListenStep {
-  const distractors = pickDistractors(pool, word, 3, `${seed}:d`);
-  const options = seededShuffle([word, ...distractors], `${seed}:o`).map((w) => w.ru);
-  return { kind: 'listen', id: seed, wordId: word.id, options, answer: options.indexOf(word.ru) };
+  const correctOptions = russianOptionVariants(word).map((label) => ({ label, correct: true }));
+  const fillers = pickDistractors(pool, word, Math.max(0, 4 - correctOptions.length), `${seed}:d`);
+  const seen = new Set(correctOptions.map((x) => normalizeAnswer(x.label)));
+  const raw = [...correctOptions];
+  for (const d of fillers) {
+    const label = russianOptionVariants(d, 1)[0] ?? d.ru;
+    const norm = normalizeAnswer(label);
+    if (!norm || seen.has(norm)) continue;
+    seen.add(norm);
+    raw.push({ label, correct: false });
+  }
+  const mixed = seededShuffle(raw, `${seed}:o`);
+  const options = mixed.map((x) => x.label);
+  const answers = mixed.map((x, i) => (x.correct ? i : -1)).filter((i) => i >= 0);
+  return { kind: 'listen', id: seed, wordId: word.id, options, answer: answers[0] ?? 0, answers };
 }
 
 /** Убрать восклицательные знаки из фраз для сборки предложения. */

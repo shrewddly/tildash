@@ -43,6 +43,8 @@ export interface Word {
   lat: string;
   cyr: string;
   ru: string;
+  /** Дополнительные допустимые русские переводы (синонимы, варианты). */
+  altRu?: string[];
   pron: string;
   moduleId: ModuleId;
   emoji?: string;
@@ -96,13 +98,15 @@ export interface GrammarTopic {
   sections: GrammarSection[];
 }
 
-/** Вопрос с вариантами на двух алфавитах. answer — индекс правильного варианта. */
+/** Вопрос с вариантами на двух алфавитах. answer — индекс правильного варианта;
+ * answers — все правильные варианты, если у слова несколько синонимов. */
 export interface ChoiceItem {
   id: string;
   question: string;
   context?: string;
   options: Bilingual[];
   answer: number;
+  answers?: number[];
   explain?: string;
 }
 

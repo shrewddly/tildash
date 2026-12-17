@@ -12,7 +12,7 @@ import {
 } from '../lib/notifications';
 import { DAILY_GOALS, MAX_VOICE_RATE, MIN_VOICE_RATE, type SettingsPatch } from '../lib/progress';
 import { navigate } from '../lib/router';
-import { speechSupported } from '../lib/speech';
+import { speechSupported, VOICE_SAMPLE_LAT } from '../lib/speech';
 import { useStore } from '../lib/store';
 
 interface InstallPromptEvent extends Event {
@@ -124,7 +124,7 @@ export function ProfileScreen() {
   };
 
   const testVoice = () => {
-    say('Селям! Сабанъыз хайыр! Сагъ олунъыз!');
+    say({ lat: VOICE_SAMPLE_LAT });
   };
 
   const pickAvatar = () => avatarInputRef.current?.click();
@@ -370,7 +370,7 @@ export function ProfileScreen() {
           <label className="toggle-row">
             <span className="toggle-text">
               <strong>Озвучивать слова и фразы</strong>
-              <small>Встроенный синтезатор речи браузера читает русскую транскрипцию</small>
+              <small>Записи крымскотатарского голоса; запасной вариант — синтезатор браузера</small>
             </span>
             <input
               type="checkbox"
@@ -410,14 +410,15 @@ export function ProfileScreen() {
 
           {!supported ? (
             <div className="tip-box tip-box-warn">
-              <strong>Синтезатор речи недоступен.</strong> Этот браузер не поддерживает Web Speech API или в системе нет
-              русского голоса. Уроки и игры работают полностью, просто без озвучивания: в заданиях на слух отвечайте по
+              <strong>Озвучивание недоступно.</strong> Этот браузер не умеет воспроизводить аудиозаписи и не поддерживает
+              Web Speech API. Уроки и игры работают полностью, просто без озвучивания: в заданиях на слух отвечайте по
               памяти, а произношение смотрите в русской транскрипции.
             </div>
           ) : (
             <p className="settings-hint">
-              Голос — встроенный русский синтезатор вашего устройства. Произношение приблизительное: оно помогает
-              запомнить ритм слова, но не заменяет аудио носителя.
+              Слова, примеры, диалоги и тексты читает крымскотатарский голос: записи сделаны заранее и работают офлайн.
+              Если запись не загрузилась, включается встроенный синтезатор браузера по русской транскрипции — это
+              приблизительное звучание, запасной вариант.
             </p>
           )}
         </div>

@@ -84,14 +84,20 @@ export function ProgressBar({ value, color = 'var(--coral)', label }: { value: n
 
 export function AudioButton({
   text,
+  lat,
   size = 'md',
   label,
   className = '',
+  onClick,
 }: {
   text: string;
+  /** Крымскотатарский текст латиницей: по нему включается готовая запись. */
+  lat?: string;
   size?: 'sm' | 'md' | 'lg';
   label?: string;
   className?: string;
+  /** Своё действие вместо стандартного озвучивания (например, весь диалог). */
+  onClick?: () => void;
 }) {
   const { say, state } = useStore();
   const [playing, setPlaying] = useState(false);
@@ -104,9 +110,10 @@ export function AudioButton({
     [],
   );
 
-  const onClick = (e: MouseEvent<HTMLButtonElement>) => {
+  const handleClick = (e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
-    say(text);
+    if (onClick) onClick();
+    else say(lat ? { lat, pron: text } : text);
     setPlaying(true);
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setPlaying(false), 650);
@@ -116,7 +123,7 @@ export function AudioButton({
     <button
       type="button"
       className={`audio-btn audio-${size} ${playing ? 'is-playing' : ''} ${className}`}
-      onClick={onClick}
+      onClick={handleClick}
       aria-label={label ?? `Прослушать: ${text}`}
       title={state.sound ? 'Прослушать' : 'Звук выключен в настройках'}
     >

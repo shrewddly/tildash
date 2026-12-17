@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { WORDS, getWord, wordText, type Script, type Word } from '../data';
-import { answersEqual } from '../lib/answer';
+import {
+  answersEqual,
+  normalizeAnswer,
+  promptRussianTranslation,
+  russianTranslationChoices,
+  russianTranslationVariants,
+  translationsOverlap,
+} from '../lib/answer';
 import type { WordAnswer } from '../lib/progress';
-import { seededShuffle, shuffle } from '../lib/random';
+import { seededShuffle, seededShuffleGridApart, shuffle } from '../lib/random';
 import { buildTrueFalseStatements } from '../lib/truefalse';
 import { useStore } from '../lib/store';
 import type { GameStep, LessonGameKind } from '../lib/lessons';
@@ -102,7 +109,7 @@ export function LessonFlashcardsGame({ step, onDone }: { step: GameStep; onDone:
             }}
           >
             <div className="flashcard-main">{wordText(word, script)}</div>
-            <AudioButton text={word.pron} size="md" />
+            <AudioButton text={word.pron} lat={word.lat} size="md" />
             <div className="flashcard-hint">Нажмите, чтобы увидеть перевод</div>
           </div>
           <button type="button" className="btn btn-primary btn-block" onClick={() => setFlipped(true)}>
@@ -114,7 +121,7 @@ export function LessonFlashcardsGame({ step, onDone }: { step: GameStep; onDone:
           <div className="flashcard flashcard-back">
             <div className="flashcard-back-ru">{word.ru}</div>
             <div className="flashcard-back-alt">{wordText(word, script)}</div>
-            <AudioButton text={word.pron} size="lg" />
+            <AudioButton text={word.pron} lat={word.lat} size="lg" />
           </div>
           <div className="flashcard-actions">
             <button type="button" className="btn btn-soft-danger" onClick={() => answer(false)}>
@@ -138,6 +145,8 @@ interface PairCard {
   label: string;
 }
 
+const PAIRS_GRID_COLUMNS: readonly number[] = [3, 2];
+
 export function LessonPairsGame({ step, onDone }: { step: GameStep; onDone: Done }) {
   const { state } = useStore();
   const script = state.script;
@@ -149,7 +158,7 @@ export function LessonPairsGame({ step, onDone }: { step: GameStep; onDone: Done
       list.push({ key: `${w.id}:crh:${seed}`, pairId: w.id, label: wordText(w, script) });
       list.push({ key: `${w.id}:ru:${seed}`, pairId: w.id, label: w.ru });
     }
-    return seededShuffle(list, `${step.id}:${seed}`);
+    return seededShuffleGridApart(list, (card) => card.pairId, PAIRS_GRID_COLUMNS, `${step.id}:${seed}`);
   }, [words, script, seed, step.id]);
 
   const [selected, setSelected] = useState<string | null>(null);
@@ -255,11 +264,23 @@ export function LessonPairsGame({ step, onDone }: { step: GameStep; onDone: Done
 
 type QuizType = 'listen' | 'toRu' | 'toCrh' | 'script';
 
+const QUIZ_OPTION_COUNT = 4;
+
+interface QuizOption {
+  word: Word;
+  /** Подпись варианта (для синонимов — отдельный перевод, а не вся строка). */
+  label: string;
+  correct: boolean;
+}
+
 interface LessonQuestion {
   word: Word;
   type: QuizType;
-  options: Word[];
-  answer: number;
+  options: QuizOption[];
+}
+
+function capitalizeLabel(text: string): string {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
 function quizOptionLabel(word: Word, type: QuizType, script: Script): string {
@@ -272,19 +293,53 @@ function buildLessonQuestions(words: Word[], script: Script, seed: string): Less
   const types = seededShuffle<QuizType>(['listen', 'toRu', 'toCrh', 'script'], `${seed}:types`);
   return words.map((word, i) => {
     const type = types[i % types.length];
-    const label = quizOptionLabel(word, type, script);
-    const sameModule = words.filter((w) => w.id !== word.id && quizOptionLabel(w, type, script) !== label);
-    const fallback = WORDS.filter((w) => w.id !== word.id && quizOptionLabel(w, type, script) !== label);
-    const pool = shuffle([...sameModule, ...shuffle(fallback)]);
-    const unique = new Map<string, Word>();
-    for (const w of pool) {
-      const l = quizOptionLabel(w, type, script);
-      if (l === label || unique.has(l)) continue;
-      unique.set(l, w);
-      if (unique.size >= 3) break;
+    const sameModule = words.filter((w) => w.id !== word.id);
+
+    if (type === 'toRu' || type === 'listen') {
+      // У слова может быть несколько допустимых переводов: каждый показывается
+      // отдельным вариантом и каждый считается правильным.
+      const variants = russianTranslationVariants(word.ru, word.altRu);
+      const accepted = new Set(variants.map(normalizeAnswer));
+      const choices = russianTranslationChoices(word.ru, word.altRu).slice(0, QUIZ_OPTION_COUNT - 1);
+      const correctLabels = (choices.length > 0 ? choices : [word.ru]).map(capitalizeLabel);
+      const seen = new Set(correctLabels.map(normalizeAnswer));
+      const options: QuizOption[] = correctLabels.map((label) => ({ word, label, correct: true }));
+
+      const pool = [...shuffle(sameModule), ...shuffle(WORDS.filter((w) => w.id !== word.id))];
+      for (const w of pool) {
+        if (options.length >= QUIZ_OPTION_COUNT) break;
+        if (translationsOverlap(w, word)) continue;
+        const base = russianTranslationChoices(w.ru, w.altRu)[0] ?? w.ru;
+        const label = capitalizeLabel(base);
+        const norm = normalizeAnswer(label);
+        if (!norm || accepted.has(norm) || seen.has(norm)) continue;
+        seen.add(norm);
+        options.push({ word: w, label, correct: false });
+      }
+      const mixed = shuffle(options);
+      return { word, type, options: mixed };
     }
-    const options = shuffle([word, ...unique.values()]);
-    return { word, type, options, answer: options.findIndex((w) => w.id === word.id) };
+
+    const correctLabel = quizOptionLabel(word, type, script);
+    const seen = new Set([normalizeAnswer(correctLabel)]);
+    const optionWords: Word[] = [word];
+    const pool = [...shuffle(sameModule), ...shuffle(WORDS.filter((w) => w.id !== word.id))];
+    for (const w of pool) {
+      if (optionWords.length >= QUIZ_OPTION_COUNT) break;
+      const label = quizOptionLabel(w, type, script);
+      const norm = normalizeAnswer(label);
+      if (!norm || seen.has(norm)) continue;
+      seen.add(norm);
+      optionWords.push(w);
+    }
+    const mixed = shuffle(
+      optionWords.map((w) => ({
+        word: w,
+        label: quizOptionLabel(w, type, script),
+        correct: w.id === word.id,
+      })),
+    );
+    return { word, type, options: mixed };
   });
 }
 
@@ -324,10 +379,10 @@ export function LessonQuizGame({ step, onDone }: { step: GameStep; onDone: Done 
   }
 
   const answered = chosen !== null;
-  const isCorrect = chosen === question.answer;
+  const isCorrect = chosen !== null && question.options[chosen]?.correct === true;
 
   const playWord = () => {
-    say(question.word.pron);
+    say({ lat: question.word.lat, pron: question.word.pron });
     setPlaying(true);
     if (playTimer.current !== null) window.clearTimeout(playTimer.current);
     playTimer.current = window.setTimeout(() => setPlaying(false), 700);
@@ -335,8 +390,8 @@ export function LessonQuizGame({ step, onDone }: { step: GameStep; onDone: Done 
 
   const choose = (optionIndex: number) => {
     if (answered) return;
+    const ok = question.options[optionIndex]?.correct === true;
     setChosen(optionIndex);
-    const ok = optionIndex === question.answer;
     if (ok) setScore((s) => s + 1);
     setAnswers((prev) => [...prev, { wordId: question.word.id, correct: ok }]);
   };
@@ -378,7 +433,9 @@ export function LessonQuizGame({ step, onDone }: { step: GameStep; onDone: Done 
         ) : question.type === 'toCrh' ? (
           <>
             <div className="step-kicker">Обратный перевод</div>
-            <h2 className="step-title">Как сказать «{question.word.ru}»?</h2>
+            <h2 className="step-title">
+              Как сказать «{capitalizeLabel(promptRussianTranslation(question.word))}»?
+            </h2>
           </>
         ) : (
           <>
@@ -392,19 +449,19 @@ export function LessonQuizGame({ step, onDone }: { step: GameStep; onDone: Done 
       </div>
       <div className="options">
         {question.options.map((option, oi) => {
-          const text = quizOptionLabel(option, question.type, script);
+          const text = option.label;
           let cls = 'option-btn';
           if (answered) {
-            if (oi === question.answer) cls += ' is-correct';
+            if (option.correct) cls += ' is-correct';
             else if (oi === chosen) cls += ' is-wrong';
             else cls += ' is-dim';
           }
           return (
-            <button key={option.id} type="button" className={cls} onClick={() => choose(oi)} disabled={answered}>
+            <button key={oi} type="button" className={cls} onClick={() => choose(oi)} disabled={answered}>
               <span className="option-key">{letters[oi] ?? oi + 1}</span>
               <span className="option-text">{text}</span>
-              {answered && oi === question.answer ? <IconCheck size={20} /> : null}
-              {answered && oi === chosen && oi !== question.answer ? <IconX size={20} /> : null}
+              {answered && option.correct ? <IconCheck size={20} /> : null}
+              {answered && oi === chosen && !option.correct ? <IconX size={20} /> : null}
             </button>
           );
         })}
@@ -541,7 +598,7 @@ export function LessonTrueFalseGame({ step, onDone }: { step: GameStep; onDone: 
       <div className={`tf-card ${answered ? (isRight ? 'is-ok' : 'is-bad') : ''}`}>
         <div className="step-kicker">Слово</div>
         <div className="tf-word">{wordText(word, script)}</div>
-        <AudioButton text={word.pron} size="sm" />
+        <AudioButton text={word.pron} lat={word.lat} size="sm" />
         <div className="tf-arrow" aria-hidden="true">
           ↓
         </div>
@@ -659,7 +716,7 @@ export function LessonScrambleGame({ step, onDone }: { step: GameStep; onDone: D
             </button>
           ))}
         </div>
-        <AudioButton text={word.pron} size="sm" />
+        <AudioButton text={word.pron} lat={word.lat} size="sm" />
       </div>
       {checked !== null ? (
         <>
@@ -714,7 +771,7 @@ export function LessonMemoryGame({ step, onDone }: { step: GameStep; onDone: Don
       list.push({ key: `${w.id}:crh:${seed}`, pairId: w.id, label: wordText(w, script) });
       list.push({ key: `${w.id}:ru:${seed}`, pairId: w.id, label: w.ru });
     }
-    return seededShuffle(list, `${step.id}:${seed}`);
+    return seededShuffleGridApart(list, (card) => card.pairId, PAIRS_GRID_COLUMNS, `${step.id}:${seed}`);
   }, [words, script, seed, step.id]);
   const [open, setOpen] = useState<string[]>([]);
   const [matched, setMatched] = useState<string[]>([]);

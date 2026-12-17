@@ -77,7 +77,7 @@ export function GrammarDetailScreen({ grammarId }: { grammarId: string }) {
                       <span className="ex-crh">{script === 'lat' ? ex.lat : ex.cyr}</span>
                       <span className="ex-ru">{ex.ru}</span>
                     </div>
-                    <AudioButton text={ex.pron ?? ex.cyr} size="sm" />
+                    <AudioButton text={ex.pron ?? ex.cyr} lat={ex.lat} size="sm" />
                   </li>
                 ))}
               </ul>
@@ -88,8 +88,8 @@ export function GrammarDetailScreen({ grammarId }: { grammarId: string }) {
 
       <div className="grammar-foot">
         <p className="screen-footnote">
-          Примеры озвучиваются встроенным синтезатором речи по русской транскрипции — это приблизительное звучание, а не
-          запись носителя.
+          Примеры озвучены крымскотатарским голосом (заранее записанные фрагменты). Если запись недоступна, включается
+          запасной синтезатор браузера по русской транскрипции.
         </p>
         <div className="pager">
           {prev ? (

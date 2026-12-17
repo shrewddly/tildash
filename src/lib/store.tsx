@@ -20,7 +20,7 @@ import {
   type PublicAccount,
   type RegisterInput,
 } from './auth';
-import { speak, stopSpeaking } from './speech';
+import { speak, stopSpeaking, type SpeechInput } from './speech';
 import {
   applyGameResult,
   applyLessonResult,
@@ -70,7 +70,7 @@ interface StoreValue {
   logout(): void;
   deleteAccount(): void;
   /** Озвучить текст с учётом настроек (звук включён, скорость речи). */
-  say(text: string, onEnd?: () => void): void;
+  say(input: SpeechInput, onEnd?: () => void): void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -217,14 +217,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     commit(loadProgress(safeStorage(), progressStorageKey(null)));
   }, [commit]);
 
-  const say = useCallback((text: string, onEnd?: () => void) => {
+  const say = useCallback((input: SpeechInput, onEnd?: () => void) => {
     const current = stateRef.current;
     if (!current.sound) {
       onEnd?.();
       return;
     }
-    const started = speak(text, { rate: current.voiceRate, onEnd });
-    if (!started) onEnd?.();
+    // speak сам вызовет onEnd, если озвучить не удалось.
+    speak(input, { rate: current.voiceRate, onEnd });
   }, []);
 
   const stats = useMemo(() => snapshot(state), [state]);

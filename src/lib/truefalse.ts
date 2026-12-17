@@ -3,6 +3,7 @@
 // составляются два утверждения: одно верное и одно с чужим переводом.
 
 import type { Word } from '../data/types';
+import { acceptsRussianTranslation, primaryRussianTranslation, translationsOverlap } from './answer';
 import { seededShuffle } from './random';
 
 export interface TrueFalseStatement {
@@ -13,13 +14,11 @@ export interface TrueFalseStatement {
   isTrue: boolean;
 }
 
-/** Слова, у которых переводы не совпадают (иначе неверное утверждение станет верным). */
+/** Слова с непересекающимися переводами (иначе неверное утверждение станет верным). */
 export function uniqueTranslationWords(words: readonly Word[]): Word[] {
-  const seen = new Set<string>();
   const out: Word[] = [];
   for (const word of words) {
-    if (seen.has(word.ru)) continue;
-    seen.add(word.ru);
+    if (out.some((prev) => translationsOverlap(prev, word))) continue;
     out.push(word);
   }
   return out;
@@ -34,20 +33,23 @@ export function buildTrueFalseStatements(words: readonly Word[], seed: string): 
     statements.push({
       id: `${word.id}:true`,
       wordId: word.id,
-      shownRu: word.ru,
+      shownRu: primaryRussianTranslation(word),
       isTrue: true,
     });
     if (list.length > 1) {
-      // Чужой перевод берём со сдвигом, чтобы он гарантированно отличался от верного.
-      const other = list[(i + 1) % list.length];
-      const wrongRu = other.ru !== word.ru ? other.ru : list[(i + 2) % list.length]?.ru ?? '';
-      if (wrongRu && wrongRu !== word.ru) {
+      // Чужой перевод берём со сдвигом и проверяем, что он не является
+      // допустимым синонимом этого слова (иначе «неверное» станет верным).
+      for (let shift = 1; shift < list.length; shift++) {
+        const other = list[(i + shift) % list.length];
+        const wrongRu = primaryRussianTranslation(other);
+        if (!wrongRu || acceptsRussianTranslation(word, wrongRu)) continue;
         statements.push({
           id: `${word.id}:false`,
           wordId: word.id,
           shownRu: wrongRu,
           isTrue: false,
         });
+        break;
       }
     }
   }

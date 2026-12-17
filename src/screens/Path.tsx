@@ -142,7 +142,7 @@ export function PathScreen() {
           <div className="word-day-ru">{word.ru}</div>
           <div className="word-day-pron">произносится «{word.pron}»</div>
         </div>
-        <AudioButton text={word.pron} size="md" />
+        <AudioButton text={word.pron} lat={word.lat} size="md" />
       </section>
 
       <div className="quick-grid" data-tour="quick">

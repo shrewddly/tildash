@@ -16,8 +16,8 @@
 ## Сторонние компоненты
 
 Все сторонние компоненты используются на условиях свободных лицензий и не требуют оплаты
-или регистрации. В готовую сборку (`dist/`) попадают только React, ReactDOM и шрифт Rubik;
-остальное используется на этапе разработки и сборки.
+или регистрации. В готовую сборку (`dist/`) попадают React, ReactDOM, шрифт Rubik и
+аудиозаписи озвучивания; остальное используется на этапе разработки и сборки.
 
 | Компонент | Назначение | Лицензия | Правообладатель |
 | --- | --- | --- | --- |
@@ -28,6 +28,7 @@
 | [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react) | Интеграция React с Vite | MIT | участники проекта Vite |
 | [Rubik](https://fonts.google.com/specimen/Rubik) (пакет `@fontsource/rubik`) | Шрифт интерфейса | SIL Open Font License 1.1 | Hubert & Fischer; упаковка — Fontsource |
 | [sharp](https://sharp.pixelplumbing.com/) | Генерация PNG-иконок из SVG (только при `npm run icons`) | Apache-2.0 | Lovell Fuller и участники проекта |
+| [Piper](https://github.com/OHF-Voice/piper1-gpl) (`piper-tts`) | Синтез аудиозаписей озвучивания (только при `npm run build:audio`) | MIT (код), модели — Apache-2.0 | OHF Voice и участники проекта |
 | [@types/node](https://github.com/DefinitelyTyped/DefinitelyTyped), [@types/react](https://github.com/DefinitelyTyped/DefinitelyTyped), [@types/react-dom](https://github.com/DefinitelyTyped/DefinitelyTyped) | Типы для TypeScript (только разработка) | MIT | участники DefinitelyTyped |
 
 Тексты лицензий сторонних пакетов находятся в `node_modules/<пакет>/LICENSE` после
@@ -46,6 +47,21 @@
 
 ## Аудио
 
-Собственных аудиофайлов в приложении нет. Озвучивание выполняется встроенным в браузер
-синтезатором речи (Web Speech API, голос `ru-RU`) по русской фонетической записи слов.
-Качество и само наличие голоса зависят от устройства и браузера пользователя.
+Аудиозаписи озвучивания (`public/audio/*.mp3`, 1155 коротких фрагментов) сгенерированы
+специально для «Тильдаша» скриптом `scripts/generate-audio.mjs` из текстов приложения
+открытой моделью Piper для крымскотатарского языка:
+
+- [lororo/lororo-crh-voices](https://huggingface.co/lororo/lororo-crh-voices) — голоса
+  `crh_sevil` (женский) и `crh_voice_e150` (мужской), лицензия Apache-2.0; в приложении
+  используется `crh_sevil`;
+- обучающие данные — [Yehor/qirimtatar-tts](https://huggingface.co/datasets/Yehor/qirimtatar-tts),
+  лицензия Apache-2.0;
+- синтезатор — [Piper](https://github.com/OHF-Voice/piper1-gpl) (код MIT).
+
+Текст лицензии Apache-2.0 для модели и обучающих данных —
+в `public/licenses/Apache-2.0.txt` (копируется в сборку как `licenses/Apache-2.0.txt`).
+Сама модель в репозиторий и сборку не входит: она скачивается только при пересоздании
+записей командой `npm run build:audio`. Готовые записи входят в офлайн-кэш service worker
+и воспроизводятся без сети. Если запись недоступна, приложение использует запасной
+вариант — встроенный синтезатор речи браузера (Web Speech API, голос `ru-RU`) по русской
+фонетической записи; его качество и наличие зависят от устройства и браузера пользователя.

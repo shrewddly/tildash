@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WORDS, getWord } from '../data';
+import { acceptsRussianTranslation } from './answer';
 import { buildTrueFalseStatements, maxTrueFalseScore, uniqueTranslationWords } from './truefalse';
 
 const words = ['alma', 'ev', 'qar', 'deniz', 'kitap', 'suv'].map(getWord);
@@ -56,5 +57,26 @@ describe('truefalse: игра «Догърумы?»', () => {
       expect(ids.has(s.wordId)).toBe(true);
     }
     expect(WORDS.length).toBeGreaterThan(words.length);
+  });
+
+  it('«яхшы» и его синонимы не путаются с неверными утверждениями', () => {
+    const yahshi = getWord('yahshi');
+    const set = [yahshi, getWord('alma'), getWord('ev'), getWord('deniz')];
+    for (const seed of ['a', 'b', 'c']) {
+      const statements = buildTrueFalseStatements(set, seed);
+      const own = statements.filter((s) => s.wordId === yahshi.id);
+      expect(own).toHaveLength(2);
+      const right = own.find((s) => s.isTrue)!;
+      const wrong = own.find((s) => !s.isTrue)!;
+      expect(acceptsRussianTranslation(yahshi, right.shownRu)).toBe(true);
+      expect(acceptsRussianTranslation(yahshi, wrong.shownRu)).toBe(false);
+      for (const s of statements) {
+        if (s.wordId === yahshi.id || s.isTrue) continue;
+        const word = getWord(s.wordId);
+        expect(acceptsRussianTranslation(word, s.shownRu), s.shownRu).toBe(false);
+      }
+    }
+    // Слова с общим переводом (selam и meraba) не дублируются в наборе.
+    expect(uniqueTranslationWords([getWord('selam'), getWord('meraba')])).toHaveLength(1);
   });
 });

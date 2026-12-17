@@ -8,8 +8,8 @@ import {
   type AlphabetLetter,
 } from '../data';
 import type { ChoiceItem, Dialogue, Reading, Script } from '../data/types';
-import { answersEqual, checkBuiltPhrase, tokenizePhrase } from '../lib/answer';
-import { seededShuffle } from '../lib/random';
+import { acceptsRussianTranslation, answersEqual, checkBuiltPhrase, tokenizePhrase } from '../lib/answer';
+import { seededShuffle, seededShuffleApart } from '../lib/random';
 import type { WordAnswer } from '../lib/progress';
 import { useStore } from '../lib/store';
 import type {
@@ -102,7 +102,7 @@ export function InfoView({ step, onDone }: { step: InfoStep; onDone: Done }) {
                   <span className="ex-crh">{script === 'lat' ? ex.lat : ex.cyr}</span>
                   <span className="ex-ru">{ex.ru}</span>
                 </div>
-                {ex.pron ? <AudioButton text={ex.pron} size="sm" /> : null}
+                <AudioButton text={ex.pron ?? ex.cyr} lat={ex.lat} size="sm" />
               </li>
             ))}
           </ul>
@@ -141,7 +141,7 @@ export function LetterView({ step, onDone }: { step: LetterStep; onDone: Done })
   }
   const examplePron = letter.example.pron ?? letter.example.cyr;
   const playExample = () => {
-    say(examplePron);
+    say({ lat: letter.example.lat, pron: examplePron });
     setPulse(true);
     if (music.current !== null) window.clearTimeout(music.current);
     music.current = window.setTimeout(() => setPulse(false), 650);
@@ -207,7 +207,7 @@ export function WordsView({ step, onDone }: { step: WordsStep; onDone: Done }) {
                   {script === 'lat' ? word.cyr : word.lat} · {word.ru}
                 </div>
               </div>
-              <AudioButton text={word.pron} size="sm" />
+              <AudioButton text={word.pron} lat={word.lat} size="sm" />
             </li>
           );
         })}
@@ -238,7 +238,7 @@ export function FlashcardView({ step, onDone }: { step: FlashcardStep; onDone: D
           ) : (
             <>
               <div className="flashcard-main">{wordText(word, script)}</div>
-              <AudioButton text={word.pron} size="md" />
+              <AudioButton text={word.pron} lat={word.lat} size="md" />
             </>
           )}
           <div className="flashcard-hint">Нажмите, чтобы увидеть ответ</div>
@@ -268,7 +268,7 @@ export function FlashcardView({ step, onDone }: { step: FlashcardStep; onDone: D
             <span>{word.example.ru}</span>
           </div>
         ) : null}
-        <AudioButton text={word.pron} size="lg" />
+        <AudioButton text={word.pron} lat={word.lat} size="lg" />
       </div>
       <div className="flashcard-actions">
         <button
@@ -298,15 +298,19 @@ export function ChoiceView({ step, onDone }: { step: ChoiceStep; onDone: Done })
   const { item } = step;
   const [chosen, setChosen] = useState<number | null>(null);
   const [orderSeed] = useState(() => Math.random().toString(36).slice(2));
-  const { options, answer } = useMemo(() => {
+  const { options, answers } = useMemo(() => {
     const mixed = seededShuffle(
       item.options.map((option, index) => ({ option, index })),
       `${item.id}:options:${orderSeed}`,
     );
-    return { options: mixed, answer: mixed.findIndex((x) => x.index === item.answer) };
+    const correctOriginal = new Set(item.answers && item.answers.length > 0 ? item.answers : [item.answer]);
+    const right = new Set(
+      mixed.map((x, displayIndex) => (correctOriginal.has(x.index) ? displayIndex : -1)).filter((i) => i >= 0),
+    );
+    return { options: mixed, answers: right };
   }, [item, orderSeed]);
   const answered = chosen !== null;
-  const isCorrect = chosen === answer;
+  const isCorrect = chosen !== null && answers.has(chosen);
 
   const question = step.wordId
     ? item.question.replace('{w}', wordText(getWord(step.wordId), script))
@@ -329,7 +333,7 @@ export function ChoiceView({ step, onDone }: { step: ChoiceStep; onDone: Done })
           const text = script === 'lat' ? option.lat : option.cyr;
           let cls = 'option-btn';
           if (answered) {
-            if (index === answer) cls += ' is-correct';
+            if (answers.has(index)) cls += ' is-correct';
             else if (index === chosen) cls += ' is-wrong';
             else cls += ' is-dim';
           }
@@ -337,8 +341,8 @@ export function ChoiceView({ step, onDone }: { step: ChoiceStep; onDone: Done })
             <button key={index} type="button" className={cls} onClick={() => pick(index)} disabled={answered}>
               <span className="option-key">{LETTER_LABELS[index] ?? index + 1}</span>
               <span className="option-text">{text}</span>
-              {answered && index === answer ? <IconCheck size={20} /> : null}
-              {answered && index === chosen && index !== answer ? <IconX size={20} /> : null}
+              {answered && answers.has(index) ? <IconCheck size={20} /> : null}
+              {answered && index === chosen && !answers.has(index) ? <IconX size={20} /> : null}
             </button>
           );
         })}
@@ -453,15 +457,19 @@ export function ListenView({ step, onDone }: { step: ListenStep; onDone: Done })
   const [playing, setPlaying] = useState(false);
   const [orderSeed] = useState(() => Math.random().toString(36).slice(2));
   const timer = useRef<number | null>(null);
-  const { options, answer } = useMemo(() => {
+  const { options, answers } = useMemo(() => {
     const mixed = seededShuffle(
       step.options.map((option, index) => ({ option, index })),
       `${step.id}:listen:${orderSeed}`,
     );
-    return { options: mixed.map((x) => x.option), answer: mixed.findIndex((x) => x.index === step.answer) };
-  }, [step.id, step.options, step.answer, orderSeed]);
+    const correctOriginal = new Set(step.answers && step.answers.length > 0 ? step.answers : [step.answer]);
+    const right = new Set(
+      mixed.map((x, displayIndex) => (correctOriginal.has(x.index) ? displayIndex : -1)).filter((i) => i >= 0),
+    );
+    return { options: mixed.map((x) => x.option), answers: right };
+  }, [step.id, step.options, step.answer, step.answers, orderSeed]);
   const answered = chosen !== null;
-  const isCorrect = chosen === answer;
+  const isCorrect = chosen !== null && answers.has(chosen);
 
   useEffect(
     () => () => {
@@ -471,7 +479,7 @@ export function ListenView({ step, onDone }: { step: ListenStep; onDone: Done })
   );
 
   const play = () => {
-    say(word.pron);
+    say({ lat: word.lat, pron: word.pron });
     setPlaying(true);
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setPlaying(false), 700);
@@ -501,7 +509,7 @@ export function ListenView({ step, onDone }: { step: ListenStep; onDone: Done })
         {options.map((option, index) => {
           let cls = 'option-btn';
           if (answered) {
-            if (index === answer) cls += ' is-correct';
+            if (answers.has(index)) cls += ' is-correct';
             else if (index === chosen) cls += ' is-wrong';
             else cls += ' is-dim';
           }
@@ -509,8 +517,8 @@ export function ListenView({ step, onDone }: { step: ListenStep; onDone: Done })
             <button key={index} type="button" className={cls} onClick={() => !answered && setChosen(index)} disabled={answered}>
               <span className="option-key">{LETTER_LABELS[index] ?? index + 1}</span>
               <span className="option-text">{option}</span>
-              {answered && index === answer ? <IconCheck size={20} /> : null}
-              {answered && index === chosen && index !== answer ? <IconX size={20} /> : null}
+              {answered && answers.has(index) ? <IconCheck size={20} /> : null}
+              {answered && index === chosen && !answers.has(index) ? <IconX size={20} /> : null}
             </button>
           );
         })}
@@ -541,7 +549,7 @@ export function TypingView({ step, onDone }: { step: TypingStep; onDone: Done })
 
   const check = () => {
     if (answered || !value.trim()) return;
-    setChecked(answersEqual(value, word.ru));
+    setChecked(acceptsRussianTranslation(word, value));
   };
 
   return (
@@ -552,7 +560,7 @@ export function TypingView({ step, onDone }: { step: TypingStep; onDone: Done })
       </div>
       <div className="card typing-card">
         <div className="typing-word">{wordText(word, script)}</div>
-        <AudioButton text={word.pron} size="md" />
+        <AudioButton text={word.pron} lat={word.lat} size="md" />
         <div className="typing-pron">произносится «{word.pron}»</div>
       </div>
       <form
@@ -803,7 +811,10 @@ export function MatchView({ step, onDone }: { step: MatchStep; onDone: Done }) {
   const script = state.script;
   const [orderSeed] = useState(() => Math.random().toString(36).slice(2));
   const leftOrder = useMemo(() => seededShuffle(step.wordIds, `${step.id}:left:${orderSeed}`), [step.id, step.wordIds, orderSeed]);
-  const rightOrder = useMemo(() => seededShuffle(step.wordIds, `${step.id}:right:${orderSeed}`), [step.id, step.wordIds, orderSeed]);
+  const rightOrder = useMemo(
+    () => seededShuffleApart(step.wordIds, leftOrder, `${step.id}:right:${orderSeed}`),
+    [step.id, step.wordIds, leftOrder, orderSeed],
+  );
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
   const [matched, setMatched] = useState<Record<string, true>>({});
   const [wrongFlash, setWrongFlash] = useState<{ left: string; right: string } | null>(null);
@@ -1060,7 +1071,7 @@ export function DialogueContent({ dialogue }: { dialogue: Dialogue }) {
       i += 1;
       setPlayingIndex(current);
       const line = dialogue.lines[current];
-      say(line.pron ?? line.cyr, step);
+      say({ lat: line.lat, pron: line.pron ?? line.cyr }, step);
     };
     step();
   };
@@ -1068,7 +1079,13 @@ export function DialogueContent({ dialogue }: { dialogue: Dialogue }) {
   return (
     <div className="dialogue">
       <div className="dialogue-top">
-        <AudioButton text={dialogue.lines.map((l) => l.pron ?? l.cyr).join('. ')} size="md" label="Прослушать диалог" />
+        <AudioButton
+          text={dialogue.titleCrh}
+          lat={dialogue.lines[0]?.lat}
+          size="md"
+          label="Прослушать диалог"
+          onClick={playAll}
+        />
         <button type="button" className="btn btn-ghost btn-sm" onClick={playAll}>
           <IconVolume size={16} /> Прослушать весь диалог
         </button>
@@ -1091,7 +1108,7 @@ export function DialogueContent({ dialogue }: { dialogue: Dialogue }) {
                 <div className="bubble-text">{script === 'lat' ? line.lat : line.cyr}</div>
                 {showRu ? <div className="bubble-ru">{line.ru}</div> : null}
               </div>
-              <AudioButton text={line.pron ?? line.cyr} size="sm" />
+              <AudioButton text={line.pron ?? line.cyr} lat={line.lat} size="sm" />
             </li>
           );
         })}
@@ -1150,7 +1167,7 @@ export function ReadingContent({ reading }: { reading: Reading }) {
             <button
               type="button"
               className="reading-listen"
-              onClick={() => say(p.cyr)}
+              onClick={() => say({ lat: p.lat, cyr: p.cyr })}
               aria-label={`Прослушать абзац ${i + 1}`}
             >
               <IconVolume size={15} /> Прослушать
@@ -1207,17 +1224,21 @@ export function InlineQuiz({ items, title = 'Проверьте понимани
           item.options.map((option, index) => ({ option, index })),
           `${item.id}:options:${orderSeed}`,
         );
-        return { item, options: mixed, answer: mixed.findIndex((x) => x.index === item.answer) };
+        const correctOriginal = new Set(item.answers && item.answers.length > 0 ? item.answers : [item.answer]);
+        const answers = new Set(
+          mixed.map((x, displayIndex) => (correctOriginal.has(x.index) ? displayIndex : -1)).filter((i) => i >= 0),
+        );
+        return { item, options: mixed, answers };
       }),
     [items, orderSeed],
   );
   return (
     <section className="inline-quiz">
       <h2 className="section-title">{title}</h2>
-      {prepared.map(({ item, options, answer }, qi) => {
+      {prepared.map(({ item, options, answers }, qi) => {
         const picked = chosen[item.id];
         const answered = picked !== undefined;
-        const ok = picked === answer;
+        const ok = picked !== undefined && answers.has(picked);
         return (
           <div key={item.id} className="card quiz-card">
             <div className="quiz-question">
@@ -1228,7 +1249,7 @@ export function InlineQuiz({ items, title = 'Проверьте понимани
               {options.map(({ option }, oi) => {
                 let cls = 'option-btn';
                 if (answered) {
-                  if (oi === answer) cls += ' is-correct';
+                  if (answers.has(oi)) cls += ' is-correct';
                   else if (oi === picked) cls += ' is-wrong';
                   else cls += ' is-dim';
                 }

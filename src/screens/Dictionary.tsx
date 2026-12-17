@@ -192,7 +192,7 @@ export function DictionaryScreen() {
                 <div className="word-sheet-alt">{script === 'lat' ? selected.cyr : selected.lat}</div>
                 <div className="word-sheet-ru">{selected.ru}</div>
               </div>
-              <AudioButton text={selected.pron} size="lg" />
+              <AudioButton text={selected.pron} lat={selected.lat} size="lg" />
             </div>
 
             <div className="word-sheet-pron">
@@ -212,7 +212,7 @@ export function DictionaryScreen() {
                     <div className="ex-crh">{script === 'lat' ? selected.example.lat : selected.example.cyr}</div>
                     <div className="ex-ru">{selected.example.ru}</div>
                   </div>
-                  <AudioButton text={selected.example.cyr} size="sm" />
+                  <AudioButton text={selected.example.cyr} lat={selected.example.lat} size="sm" />
                 </div>
               </div>
             ) : null}

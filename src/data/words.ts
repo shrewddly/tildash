@@ -9,7 +9,7 @@ const w = (
   ru: string,
   pron: string,
   emoji?: string,
-  extra?: Pick<Word, 'example' | 'note'>,
+  extra?: Pick<Word, 'example' | 'note' | 'altRu'>,
 ): Word => ({ id, moduleId, lat, cyr, ru, pron, emoji, ...extra });
 
 /**
@@ -42,7 +42,9 @@ export const WORDS: Word[] = [
   }),
   w('ebet', 'selam', 'Ebet', 'Эбет', 'Да', 'эбет', '✅'),
   w('yoq', 'selam', 'Yoq', 'Ёкъ', 'Нет', 'ёкъ', '❌'),
-  w('yahshi', 'selam', 'Yahşı', 'Яхшы', 'Хорошо, ладно; хороший', 'яхшы', '👍'),
+  w('yahshi', 'selam', 'Yahşı', 'Яхшы', 'Хорошо, ладно; хороший', 'яхшы', '👍', {
+    altRu: ['Хороший', 'Хорошо', 'Ладно'],
+  }),
   w('sag-ol', 'selam', 'Sağ ol', 'Сагъ ол', 'Спасибо (по-дружески)', 'сагъ ол', '🤗', {
     note: 'Короткая форма благодарности для близких и друзей. Вежливо — «Sağ oluñız!».',
   }),

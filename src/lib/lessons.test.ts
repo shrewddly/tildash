@@ -14,6 +14,7 @@ import {
   WORD_MAP,
   getWord,
 } from '../data';
+import { acceptsRussianTranslation, answersEqual, normalizeAnswer } from './answer';
 import {
   BUILDER_TILES,
   LESSON_COUNTS,
@@ -94,17 +95,33 @@ function validateStep(step: Step, spec: LessonSpec) {
       expect(item.options.length, where).toBeLessThanOrEqual(4);
       expect(item.answer, where).toBeGreaterThanOrEqual(0);
       expect(item.answer, where).toBeLessThan(item.options.length);
+      const correctIndices = item.answers && item.answers.length > 0 ? item.answers : [item.answer];
+      expect(correctIndices, where).toContain(item.answer);
+      for (const i of correctIndices) {
+        expect(i, where).toBeGreaterThanOrEqual(0);
+        expect(i, where).toBeLessThan(item.options.length);
+      }
       const keys = item.options.map((o) => `${o.lat}||${o.cyr}`);
       expect(new Set(keys).size, `${where}: одинаковые варианты`).toBe(keys.length);
       if (step.wordId) {
         const word = getWord(step.wordId);
-        const right = item.options[item.answer];
-        const matchesWord =
-          right.lat === word.ru || right.lat === word.lat || right.cyr === word.cyr || right.lat === word.cyr;
-        expect(matchesWord, `${where}: правильный вариант не про слово ${word.id}`).toBe(true);
-        item.options.forEach((o, i) => {
-          if (i !== item.answer) expect(o.lat, where).not.toBe(right.lat);
-        });
+        for (const i of correctIndices) {
+          const right = item.options[i];
+          const matchesWord =
+            acceptsRussianTranslation(word, right.lat) ||
+            (answersEqual(right.lat, word.lat) && answersEqual(right.cyr, word.cyr));
+          expect(matchesWord, `${where}: правильный вариант не про слово ${word.id}`).toBe(true);
+        }
+        if (acceptsRussianTranslation(word, item.options[correctIndices[0]].lat)) {
+          item.options.forEach((o, i) => {
+            if (!correctIndices.includes(i)) {
+              expect(
+                acceptsRussianTranslation(word, o.lat),
+                `${where}: лишний правильный перевод ${o.lat}`,
+              ).toBe(false);
+            }
+          });
+        }
       }
       break;
     }
@@ -113,9 +130,24 @@ function validateStep(step: Step, spec: LessonSpec) {
       expect(step.options.length, where).toBeGreaterThanOrEqual(2);
       expect(step.options.length, where).toBeLessThanOrEqual(4);
       expect(new Set(step.options).size, `${where}: одинаковые варианты`).toBe(step.options.length);
-      expect(step.answer, where).toBeGreaterThanOrEqual(0);
-      expect(step.answer, where).toBeLessThan(step.options.length);
-      expect(step.options[step.answer], where).toBe(word.ru);
+      const correctIndices = step.answers && step.answers.length > 0 ? step.answers : [step.answer];
+      expect(correctIndices, where).toContain(step.answer);
+      for (const i of correctIndices) {
+        expect(i, where).toBeGreaterThanOrEqual(0);
+        expect(i, where).toBeLessThan(step.options.length);
+        expect(
+          acceptsRussianTranslation(word, step.options[i]),
+          `${where}: неверный правильный вариант ${step.options[i]}`,
+        ).toBe(true);
+      }
+      step.options.forEach((option, i) => {
+        if (!correctIndices.includes(i)) {
+          expect(
+            acceptsRussianTranslation(word, option),
+            `${where}: вариант ${option} тоже подходит`,
+          ).toBe(false);
+        }
+      });
       break;
     }
     case 'typing': {
@@ -555,6 +587,46 @@ describe('lessons: повторение по SRS', () => {
   it('детерминирован для одной даты', () => {
     const ids = WORDS.slice(5, 12).map((w) => w.id);
     expect(JSON.stringify(generateReviewLesson(ids, today))).toBe(JSON.stringify(generateReviewLesson(ids, today)));
+  });
+
+  it('«яхшы» получает все три перевода отдельными правильными вариантами', () => {
+    const yahshi = getWord('yahshi');
+    const expected = ['хороший', 'хорошо', 'ладно'];
+    expect(isTypingWord(yahshi)).toBe(true);
+
+    // i = 0 → выбор перевода, i = 2 → аудирование.
+    const review = generateReviewLesson(['yahshi', 'alma', 'ev', 'deniz'], today);
+    const choice = review.steps.find((s) => s.kind === 'choice' && s.wordId === yahshi.id);
+    expect(choice?.kind).toBe('choice');
+    if (choice?.kind === 'choice') {
+      const correct = choice.item.answers ?? [choice.item.answer];
+      expect(correct).toHaveLength(3);
+      expect(correct.map((i) => normalizeAnswer(choice.item.options[i].lat))).toEqual(
+        expect.arrayContaining(expected),
+      );
+      expect(choice.item.options).toHaveLength(4);
+      expect(choice.item.options.some((_, i) => !correct.includes(i))).toBe(true);
+      for (const i of correct) expect(acceptsRussianTranslation(yahshi, choice.item.options[i].lat)).toBe(true);
+      for (let i = 0; i < choice.item.options.length; i++) {
+        if (!correct.includes(i)) {
+          expect(acceptsRussianTranslation(yahshi, choice.item.options[i].lat)).toBe(false);
+        }
+      }
+    }
+
+    const listenReview = generateReviewLesson(['alma', 'ev', 'yahshi'], today);
+    const listen = listenReview.steps.find((s) => s.kind === 'listen' && s.wordId === yahshi.id);
+    expect(listen?.kind).toBe('listen');
+    if (listen?.kind === 'listen') {
+      const correct = listen.answers ?? [listen.answer];
+      expect(correct).toHaveLength(3);
+      expect(correct.map((i) => normalizeAnswer(listen.options[i]))).toEqual(expect.arrayContaining(expected));
+      expect(listen.options).toHaveLength(4);
+      for (const i of correct) expect(acceptsRussianTranslation(yahshi, listen.options[i])).toBe(true);
+      listen.options.forEach((option, i) => {
+        if (!correct.includes(i)) expect(acceptsRussianTranslation(yahshi, option)).toBe(false);
+      });
+    }
   });
 });
 
